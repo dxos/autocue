@@ -1,6 +1,6 @@
 {
   "name": "@autocue/player",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The single-file page that plays an autocue bundle.",
   "license": "MIT",
