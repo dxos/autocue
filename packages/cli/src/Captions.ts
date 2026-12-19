@@ -1,8 +1,9 @@
-import { Effect, FileSystem, Path, Schema } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
 import { draw, textBox } from './Draw.ts';
 import { Ffmpeg } from './Ffmpeg.ts';
+import type { CaptionStyle, Cue } from './Manifest.ts';
 import type { Plan } from './Plan.ts';
 import { chaptersOf, type Entry } from './Timeline.ts';
 
@@ -10,36 +11,6 @@ import { chaptersOf, type Entry } from './Timeline.ts';
  * Captions are a track beside the video, not part of its picture, so that a viewer can turn them off. `burnCaptions`
  * draws them into a copy, for a place that shows a video without its track.
  */
-
-/** One caption. Times are in seconds. */
-export const Cue = Schema.Struct({
-  start: Schema.Finite,
-  end: Schema.Finite,
-  text: Schema.String,
-  subtitle: Schema.optionalKey(Schema.String),
-});
-export type Cue = typeof Cue.Type;
-
-const style = {
-  position: Schema.Literals(['top', 'middle', 'bottom']),
-  /** Opacity of the box behind the words, 0 to 1. */
-  background: Schema.Finite,
-  colors: Schema.Literals(['white-on-black', 'black-on-white']),
-};
-export const CaptionStyle = Schema.Struct(style);
-export type CaptionStyle = typeof CaptionStyle.Type;
-
-/** What `trim` says of the captions it wrote. */
-export const Captions = Schema.Struct({
-  /** As a WebVTT file. */
-  file: Schema.String,
-  ...style,
-  /** The same captions as data, as a browser will not load a caption file for a page opened from a disk. */
-  cues: Schema.Array(Cue),
-  /** A copy of the MP4 with the captions drawn in. */
-  burned: Schema.optionalKey(Schema.String),
-});
-export type Captions = typeof Captions.Type;
 
 export type Line = { chapter: number; ms: number; seconds: number; text: string };
 

@@ -1,0 +1,28 @@
+{
+  "name": "@autocue/viewer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Worker that shows demos published with `autocue publish`.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/tsconfig.json",
+    "test:e2e": "vitest run"
+  },
+  "dependencies": {
+    "@atcute/identity-resolver": "^3.0.1",
+    "@atcute/lexicons": "^3.0.0",
+    "@dxos/autocue": "workspace:*",
+    "effect": "^4.2.1"
+  },
+  "devDependencies": {
+    "@atproto/dev-env": "^0.10.2",
+    "@autocue/player": "workspace:*",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "playwright": "1.63.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

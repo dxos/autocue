@@ -1,9 +1,64 @@
 import { Schema } from 'effect';
 
-import { Captions } from './Captions.ts';
-import { Recording } from './Timeline.ts';
+/** What a bundle says about its demos. It needs nothing of Node's, as the page and the published demos' site read it too. */
 
 const optional = Schema.optionalKey;
+
+/** One caption. Times are in seconds. */
+export const Cue = Schema.Struct({
+  start: Schema.Finite,
+  end: Schema.Finite,
+  text: Schema.String,
+  subtitle: optional(Schema.String),
+});
+export type Cue = typeof Cue.Type;
+
+const style = {
+  position: Schema.Literals(['top', 'middle', 'bottom']),
+  /** Opacity of the box behind the words, 0 to 1. */
+  background: Schema.Finite,
+  colors: Schema.Literals(['white-on-black', 'black-on-white']),
+};
+export const CaptionStyle = Schema.Struct(style);
+export type CaptionStyle = typeof CaptionStyle.Type;
+
+/** What `trim` says of the captions it wrote. */
+export const Captions = Schema.Struct({
+  /** As a WebVTT file. */
+  file: Schema.String,
+  ...style,
+  /** The same captions as data, as a browser will not load a caption file for a page opened from a disk. */
+  cues: Schema.Array(Cue),
+  /** A copy of the MP4 with the captions drawn in. */
+  burned: optional(Schema.String),
+});
+export type Captions = typeof Captions.Type;
+
+/** Where and how a take was recorded. */
+export const Recording = Schema.Struct({
+  at: Schema.String,
+  autocue: Schema.String,
+  url: Schema.String,
+  browser: Schema.String,
+  platform: Schema.String,
+  viewport: Schema.String,
+  theme: Schema.String,
+  app: optional(
+    Schema.Struct({
+      name: optional(Schema.String),
+      version: optional(Schema.String),
+      environment: optional(Schema.String),
+    }),
+  ),
+  services: optional(Schema.Record(Schema.String, Schema.String)),
+  details: optional(Schema.Record(Schema.String, Schema.String)),
+  repository: optional(Schema.String),
+  branch: optional(Schema.String),
+  commit: optional(Schema.String),
+  /** Where in the repository autocue ran. */
+  directory: optional(Schema.String),
+});
+export type Recording = typeof Recording.Type;
 
 export const SpecStep = Schema.Struct({
   name: Schema.String,
@@ -60,6 +115,18 @@ export const Manifest = Schema.Struct({
   format: Schema.Literal('autocue@2'),
   title: Schema.String,
   archive: optional(Schema.String),
+  /** Who published it. Only the site that shows published demos sets this. */
+  publisher: optional(Schema.String),
   demos: Schema.NonEmptyArray(BundledDemo),
 });
 export type Manifest = typeof Manifest.Type;
+
+/** Every file a bundle's page plays or offers, apart from the zip of them all. */
+export const bundleFiles = ({ demos }: Manifest): ReadonlyArray<string> =>
+  demos.flatMap(({ videos, poster, captions, script }) => [
+    ...videos.map(({ src }) => src),
+    poster,
+    ...(captions ? [captions.file] : []),
+    ...(captions?.burned ? [captions.burned] : []),
+    ...(script ? [script.file] : []),
+  ]);

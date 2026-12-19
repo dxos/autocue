@@ -11,20 +11,7 @@ import { Manifest } from '../Manifest.ts';
 import { pack as packTakes } from '../Pack.ts';
 import { uploadBundle } from '../Storage.ts';
 import { readJson } from '../Timeline.ts';
-import { print, seconds, settings } from './shared.ts';
-
-const bundle = Argument.Directory('bundle', { mustExist: true }).pipe(
-  Argument.withDescription('A bundle. `bundle` inside --out by default'),
-  Argument.optional,
-);
-const bundlePath = Effect.fnUntraced(function* (given: Option.Option<string>) {
-  const path = yield* Path.Path;
-  const { out } = yield* settings;
-  return Option.match(given, {
-    onNone: () => path.join(out, 'bundle'),
-    onSome: (value) => path.resolve(value),
-  });
-});
+import { bundle, bundlePath, print, seconds, settings } from './shared.ts';
 
 export const pack = Command.make(
   'pack',

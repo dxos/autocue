@@ -8,6 +8,7 @@
     "dev": "pnpm reference && astro dev",
     "build": "pnpm reference && astro build",
     "deploy": "wrangler deploy",
+    "typecheck": "tsc -p worker",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "sharp": "^0.34.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "wrangler": "^4.176.0"
   }
 }

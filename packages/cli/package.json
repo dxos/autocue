@@ -45,6 +45,7 @@
     "autocue": "node src/bin.ts"
   },
   "dependencies": {
+    "@atproto/oauth-client-node": "^0.6.1",
     "@effect/platform-node": "^4.2.1",
     "effect": "^4.2.1",
     "playwright": "1.63.0"

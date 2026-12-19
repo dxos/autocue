@@ -97,4 +97,11 @@ Captions are a track, so they are not in those frames: read `.autocue/captions.v
 npx autocue pack
 ```
 
-`pack` needs the flow committed as it was recorded. Commit it and record again, or pass `--allow-dirty` for a draft. `autocue upload` puts the page where others can open it, so ask the person first.
+`pack` needs the flow committed as it was recorded. Commit it and record again, or pass `--allow-dirty` for a draft. To put the page where others can open it, ask the person first, every time:
+
+```bash
+npx autocue publish   # a public address at demos.autocue.dev, from their atproto (Bluesky) account
+npx autocue upload    # the bucket in the config
+```
+
+Tell them that a published demo is public, with its script and how it was recorded. `publish` prints the address. If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password. Pass `--replace` only to update a demo that they asked you to update.

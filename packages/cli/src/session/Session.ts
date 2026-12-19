@@ -6,14 +6,8 @@ import { compose } from '../Compose.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { type Flow, findStep, loadFlow, peerKey, type Peer, type Step, type StepContext } from '../Flow.ts';
 import { readCheckout } from '../Git.ts';
-import {
-  type Entry,
-  type Pause,
-  type Recording,
-  type SpeedChange,
-  type Timeline,
-  writeJson,
-} from '../Timeline.ts';
+import type { Recording } from '../Manifest.ts';
+import { type Entry, type Pause, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
 import { VERSION } from '../Version.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
 import {

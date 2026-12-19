@@ -1,8 +1,9 @@
 import { Effect, FileSystem, Path, Schema } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
-import { burnCaptions, Captions, type CaptionStyle, placeCues, toVtt } from './Captions.ts';
+import { burnCaptions, placeCues, toVtt } from './Captions.ts';
 import { Ffmpeg } from './Ffmpeg.ts';
+import { Captions, type CaptionStyle } from './Manifest.ts';
 import {
   fitPlan,
   framesDiffer,

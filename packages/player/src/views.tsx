@@ -10,8 +10,9 @@ import { clock } from './time.ts';
 /** The tabs beside the video. */
 export type ViewProps = { demo: BundledDemo; chapter: number; seek: (seconds: number) => void };
 
+/** A manifest can come from a stranger, so only web addresses become links. */
 const Link = ({ href, children }: { href: string | undefined; children: ReactNode }) =>
-  href ? (
+  href?.startsWith('https://') ? (
     <a
       href={href}
       target="_blank"
@@ -183,7 +184,7 @@ export const RecordingView = ({ demo }: ViewProps) => {
           <Fragment key={name}>
             <span className="text-fg-muted">{name}</span>
             <span className="min-w-0 break-words">
-              <Link href={value?.startsWith('https://') ? value : undefined}>{value}</Link>
+              <Link href={value}>{value}</Link>
             </span>
           </Fragment>
         ))}

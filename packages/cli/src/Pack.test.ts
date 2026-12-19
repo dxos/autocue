@@ -1,7 +1,8 @@
 import { assert, describe, test } from 'vitest';
 
 import type { Manifest } from './Manifest.ts';
-import { renderPage, reproducePrompt } from './Pack.ts';
+import { reproducePrompt } from './Pack.ts';
+import { renderPage } from './Page.ts';
 import type { Timeline } from './Timeline.ts';
 
 const recording = {

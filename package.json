@@ -7,14 +7,14 @@
     "build": "pnpm --filter @autocue/player build && pnpm --filter @dxos/autocue build",
     "package": "pnpm build && pnpm --filter @dxos/autocue pack --pack-destination .",
     "test": "pnpm --filter \"./packages/*\" test",
-    "test:e2e": "pnpm --filter @dxos/autocue test:e2e",
+    "test:e2e": "pnpm --filter \"./packages/*\" test:e2e",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "docs": "pnpm build && pnpm --filter @autocue/docs dev",
     "docs:build": "pnpm build && pnpm --filter @autocue/docs build",
-    "docs:deploy": "pnpm run docs:build && pnpm --filter @autocue/docs run deploy",
+    "docs:deploy": "pnpm run docs:build && pnpm --filter @autocue/docs --filter @autocue/viewer run deploy",
     "check": "pnpm format:check && pnpm lint && pnpm build && pnpm typecheck && pnpm test"
   },
   "devDependencies": {

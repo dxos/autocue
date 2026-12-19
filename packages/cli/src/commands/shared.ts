@@ -1,5 +1,5 @@
 import { Console, Effect, Option, Path } from 'effect';
-import { Command, Flag } from 'effect/cli';
+import { Argument, Command, Flag } from 'effect/cli';
 
 import { loadConfig } from '../Config.ts';
 
@@ -67,3 +67,16 @@ export const seconds = (value: number) => {
   const minutes = Math.floor(value / 60);
   return minutes > 0 ? `${minutes}m ${Math.round(value % 60)}s` : `${value.toFixed(1)}s`;
 };
+
+export const bundle = Argument.Directory('bundle', { mustExist: true }).pipe(
+  Argument.withDescription('A bundle. `bundle` inside --out by default'),
+  Argument.optional,
+);
+export const bundlePath = Effect.fnUntraced(function* (given: Option.Option<string>) {
+  const path = yield* Path.Path;
+  const { out } = yield* settings;
+  return Option.match(given, {
+    onNone: () => path.join(out, 'bundle'),
+    onSome: (value) => path.resolve(value),
+  });
+});

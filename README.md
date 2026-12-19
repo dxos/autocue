@@ -23,7 +23,7 @@ It works with any app that opens in a browser. It needs no plugin, no change to 
 - **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
 - **Several people.** Each one gets a browser, recorded side by side.
-- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded.
+- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Bluesky or other atproto account with one command, or host it yourself.
 
 ## Install
 
@@ -89,7 +89,9 @@ npx autocue preview
 | `steps`                                        | List the steps of a flow                                               |
 | `open`, `do`, `run`, `status`, `abort`, `stop` | Drive a session that stays open                                        |
 | `trim`, `voices`, `compose`                    | Cut pauses, add a voice-over, put videos side by side                  |
-| `pack`, `preview`, `upload`                    | Make the page, look at it, and upload it to an S3-compatible bucket    |
+| `pack`, `preview`                              | Make the page, and look at it                                          |
+| `login`, `publish`, `logout`                   | Publish it at demos.autocue.dev, from your own atproto account         |
+| `upload`                                       | Or put it in an S3-compatible bucket                                   |
 
 `autocue <command> --help` lists every flag.
 
@@ -103,6 +105,7 @@ The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo]
 | ----------------- | ------------------------------------------------------------------------- |
 | `packages/cli`    | The CLI, written with [Effect](https://effect.website) 4 and `effect/cli` |
 | `packages/player` | The page that plays a demo, built into one HTML file                      |
+| `packages/viewer` | The Cloudflare Worker at demos.autocue.dev, which shows published demos   |
 | `examples/todo`   | A plain web app that the tests and the docs record                        |
 | `skills/autocue`  | Instructions for coding agents, which `autocue init --skill` copies       |
 | `docs`            | The docs site, built with Starlight                                       |

@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
+import { Recording } from './Manifest.ts';
 
 const optional = Schema.optionalKey;
 
@@ -21,32 +22,6 @@ export type SpeedChange = typeof SpeedChange.Type;
 /** A stretch the flow asked to stay on, with `pace`. Trimming leaves it alone. */
 export const Pause = Schema.Struct({ from: Schema.Finite, to: Schema.Finite });
 export type Pause = typeof Pause.Type;
-
-/** Where and how a take was recorded. */
-export const Recording = Schema.Struct({
-  at: Schema.String,
-  autocue: Schema.String,
-  url: Schema.String,
-  browser: Schema.String,
-  platform: Schema.String,
-  viewport: Schema.String,
-  theme: Schema.String,
-  app: optional(
-    Schema.Struct({
-      name: optional(Schema.String),
-      version: optional(Schema.String),
-      environment: optional(Schema.String),
-    }),
-  ),
-  services: optional(Schema.Record(Schema.String, Schema.String)),
-  details: optional(Schema.Record(Schema.String, Schema.String)),
-  repository: optional(Schema.String),
-  branch: optional(Schema.String),
-  commit: optional(Schema.String),
-  /** Where in the repository autocue ran. */
-  directory: optional(Schema.String),
-});
-export type Recording = typeof Recording.Type;
 
 /** `timeline.json`, written beside the recording. */
 export const Timeline = Schema.Struct({

@@ -4,6 +4,9 @@ packages:
   - examples/*
 
 allowBuilds:
+  better-sqlite3: true
   esbuild: true
+  # Only prints a version warning.
+  protobufjs: false
   sharp: true
   workerd: true

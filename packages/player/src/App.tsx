@@ -43,6 +43,9 @@ export const App = ({ manifest }: { manifest: Manifest }) => {
         <Toolbar.Root aria-label="Demo" classNames="h-10 shrink-0 border-b border-separator px-1">
           <Icon.Icon icon="ph--film-strip--regular" classNames="mx-2" />
           <h1 className="min-w-0 truncate font-medium">{manifest.title}</h1>
+          {manifest.publisher && (
+            <span className="mx-2 min-w-0 truncate text-fg-muted">by {manifest.publisher}</span>
+          )}
           {demos.length > 1 && (
             <Select.Root
               items={items}

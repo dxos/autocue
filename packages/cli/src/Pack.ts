@@ -4,6 +4,7 @@ import { playerHtml } from './Assets.ts';
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
 import { fileAt, isPushed, readCheckout, sourceUrl } from './Git.ts';
 import type { BundledDemo, Manifest } from './Manifest.ts';
+import { renderPage } from './Page.ts';
 import { parseSpec } from './Spec.ts';
 import { readJson, readTimeline, type Timeline, writeJson } from './Timeline.ts';
 import { Demo } from './Trim.ts';
@@ -46,21 +47,6 @@ export const reproducePrompt = (timeline: Timeline, flow: string, reproducible: 
     '',
     `Run \`autocue record\` on the flow, watch the result, then run \`autocue pack\`.`,
   ].join('\n');
-};
-
-/** JSON that can sit inside a script element, which the first `</script` in it would otherwise end. */
-const embed = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
-
-const escapeHtml = (text: string) =>
-  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-
-export const renderPage = (template: string, manifest: Manifest) => {
-  const values: Record<string, string> = {
-    DESCRIPTION: escapeHtml(manifest.demos[0].description ?? ''),
-    MANIFEST: embed(manifest),
-    TITLE: escapeHtml(manifest.title),
-  };
-  return template.replace(/\{\{(DESCRIPTION|MANIFEST|TITLE)\}\}/g, (_, name: string) => values[name] ?? '');
 };
 
 export type PackOptions = {
