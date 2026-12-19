@@ -1,7 +1,7 @@
 import { assert, describe, test } from 'vitest';
 
 import { grants } from './Atproto.ts';
-import { BLUESKY_SCOPE, SCOPE } from './ClientMetadata.ts';
+import { SCOPE } from './ClientMetadata.ts';
 
 const demos = 'place.wisp.fs';
 const posts = 'app.bsky.feed.post';
@@ -20,9 +20,10 @@ describe('what a sign-in allows', () => {
     );
   });
 
-  test('posting is asked for apart from publishing', () => {
-    assert.isFalse(grants(SCOPE, { collection: posts, action: 'create' }));
-    assert.isTrue(grants(BLUESKY_SCOPE, { collection: posts, action: 'create' }));
-    assert.isTrue(grants(BLUESKY_SCOPE, { collection: demos, action: 'delete' }));
+  test('one sign-in covers a demo and the post about it', () => {
+    for (const collection of [demos, posts]) {
+      assert.isTrue(grants(SCOPE, { collection, action: 'create' }));
+      assert.isTrue(grants(SCOPE, { collection, action: 'delete' }));
+    }
   });
 });

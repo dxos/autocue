@@ -12,7 +12,7 @@ autocue preview
 
 ## Publish it
 
-`autocue publish` gives the page a public address, from your Atmosphere account. See [Publish your demo](../../start/publish/). Add `--bluesky` to [post the video to Bluesky](../../start/publish/#post-it-to-bluesky) as well.
+`autocue publish` puts the demo on autocue.dev, from your Atmosphere account, where people can like it and comment. See [Publish your demo](../../start/publish/).
 
 ## Host it yourself
 
@@ -30,7 +30,7 @@ Captions are on when the page opens. Viewers turn them off with the button under
 
 Press `?` on the page for its keyboard shortcuts. An address such as `index.html#plan-your-day:12` opens a demo at 12 seconds.
 
-Anyone with the page can read all of this. Check the Script and Recording tabs before you share it.
+Anyone with the page can read all of this. Check the Script and Recording tabs before you share it. `autocue publish` [leaves your code out](../../start/publish/#if-your-code-is-private) if your repository is private.
 
 **Download** has the video, its captions, and the whole bundle if you packed it with `--zip`.
 

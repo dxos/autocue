@@ -193,6 +193,9 @@ importers:
       '@astrojs/markdown-remark':
         specifier: ^7.3.0
         version: 7.4.0(supports-color@7.2.0)
+      '@astrojs/sitemap':
+        specifier: ^3.7.8
+        version: 3.7.8
       '@astrojs/starlight':
         specifier: ^0.43.3
         version: 0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@7.2.0))(astro@7.5.2(@astrojs/markdown-remark@7.4.0(supports-color@7.2.0))(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(supports-color@7.2.0)(typescript@7.1.2)
@@ -205,13 +208,6 @@ importers:
       sharp:
         specifier: ^0.34.0
         version: 0.34.5
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: ^5.20261217.1
-        version: 5.20261217.1
-      wrangler:
-        specifier: ^4.176.0
-        version: 4.176.0(@types/node@24.19.5)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
 
   examples/todo:
     devDependencies:
@@ -246,6 +242,9 @@ importers:
 
   packages/player:
     devDependencies:
+      '@atproto/oauth-client-browser':
+        specifier: ^0.6.1
+        version: 0.6.1
       '@dxos/react-ui':
         specifier: 0.17.0
         version: 0.17.0(@dxos/ui-theme@0.17.0(react@19.3.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@effect/atom-react@4.0.4(effect@4.0.4)(react@19.3.1)(scheduler@0.28.0))(@effect/platform-browser@4.0.4(effect@4.0.4))(@types/react@19.3.4)(effect@4.0.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)
@@ -636,6 +635,10 @@ packages:
 
   '@atproto/lexicon@0.7.25':
     resolution: {integrity: sha512-4pj6sAnpQNWWXQske/4GNRSj3NOfnoDSZ7LtbrM/K1Hv023QqpBP8z3J3PraMJnITj8lCQpBlSMDHIfK6WntHA==}
+    engines: {node: '>=22'}
+
+  '@atproto/oauth-client-browser@0.6.1':
+    resolution: {integrity: sha512-NvDYp1boMvRkoQBWyC6czfvOghfqkPYC31swlEucaVrbT/uKtpL3T567cebAMyUlquwk/wrMDNpwU5fbw5+20g==}
     engines: {node: '>=22'}
 
   '@atproto/oauth-client-node@0.6.1':
@@ -7352,6 +7355,17 @@ snapshots:
       '@atproto/syntax': 0.8.0
       multiformats: 13.4.2
       zod: 3.25.76
+
+  '@atproto/oauth-client-browser@0.6.1':
+    dependencies:
+      '@atproto-labs/did-resolver': 0.4.1
+      '@atproto-labs/handle-resolver': 0.4.12
+      '@atproto-labs/simple-store': 0.5.2
+      '@atproto/did': 0.5.7
+      '@atproto/jwk': 0.9.0
+      '@atproto/jwk-webcrypto': 0.4.0
+      '@atproto/oauth-client': 0.11.1
+      '@atproto/oauth-types': 0.9.1
 
   '@atproto/oauth-client-node@0.6.1':
     dependencies:

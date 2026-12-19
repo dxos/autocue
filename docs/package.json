@@ -4,22 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "reference": "node scripts/cli-reference.mjs",
-    "dev": "pnpm reference && astro dev",
-    "build": "pnpm reference && astro build",
-    "deploy": "wrangler deploy",
-    "typecheck": "tsc -p worker",
+    "generate": "node scripts/cli-reference.mjs && node scripts/site-app.mjs",
+    "dev": "pnpm generate && astro dev",
+    "build": "pnpm generate && astro build",
     "preview": "astro preview"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
+    "@astrojs/sitemap": "^3.7.8",
     "@astrojs/starlight": "^0.43.3",
     "@dxos/autocue": "workspace:*",
     "astro": "^7.5.2",
     "sharp": "^0.34.0"
-  },
-  "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
-    "wrangler": "^4.176.0"
   }
 }

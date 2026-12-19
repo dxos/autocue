@@ -100,8 +100,13 @@ npx autocue pack
 `pack` needs the flow committed as it was recorded. Commit it and record again, or pass `--allow-dirty` for a draft. To put the page where others can open it, ask the person first, every time:
 
 ```bash
-npx autocue publish   # a public address at demo.autocue.dev, from their Atmosphere account
-npx autocue upload    # the bucket in the config
+npx autocue publish         # shows what it would publish, and stops there
+npx autocue publish --yes   # publishes it at autocue.dev, from their Atmosphere account
+npx autocue upload          # or the bucket in the config
 ```
 
-Tell them that a published demo is public, with its script and how it was recorded. `publish` prints the address. If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password. Pass `--replace` only to update a demo that they asked you to update. `npx autocue publish --bluesky` also posts the video to Bluesky, with a link to the page. Use it only when they ask for a post, and only after they agree to its exact words. Pass those with `--text`; the link is added for you. It needs its own permission: `npx autocue login <handle> --bluesky`. Publishing again with it makes a second post. `npx autocue unpublish <name>` deletes a published demo. Run it only when they ask for that demo to be deleted.
+`publish` also makes a Bluesky post with the video, and lists the demo on autocue.dev/explore, where people can like it and comment. Run it without `--yes` first. Show the person what it prints, with the exact words of the post. It says whether the script and how the demo was recorded become public too. They stay out if the project's repository is private. Run it with `--yes` only after they agree to that. If they want other words, pass them with `--text`; the link is added for you. If they want no post, use `--unlisted`: the page gets an address, with no post, no comments and no place on Explore.
+
+If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password.
+
+A published demo cannot be changed. To replace one, delete it with `npx autocue unpublish <name>` and publish again. That also deletes its post, with the likes and comments, so tell them, and run it only when they ask for that demo to be deleted or replaced.

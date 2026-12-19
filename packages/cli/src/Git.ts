@@ -28,6 +28,24 @@ export type Checkout = {
   commit: string;
 };
 
+/** Whether anyone can read a repository. It asks as a git client that is signed in to nothing, which every host answers. */
+export const isPublic = Effect.fn('isPublic')(function* (repository: string | undefined) {
+  if (!repository?.startsWith('https://')) {
+    return false;
+  }
+  const url = `${repository.replace(/(\.git)?\/?$/, '.git')}/info/refs?service=git-upload-pack`;
+  return yield* Effect.tryPromise((signal) => fetch(url, { signal })).pipe(
+    Effect.timeout('10 seconds'),
+    Effect.map(
+      ({ ok, headers }) =>
+        // Some hosts answer with a page to sign in on.
+        ok && headers.get('content-type') === 'application/x-git-upload-pack-advertisement',
+    ),
+    // What cannot be checked is kept back.
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 /** The commit the directory has checked out, or undefined outside a repository or before its first commit. */
 export const readCheckout = Effect.fn('readCheckout')(function* (directory: string) {
   const [root, commit] = [

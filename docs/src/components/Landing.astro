@@ -2,10 +2,13 @@
 import { LinkButton } from '@astrojs/starlight/components';
 
 import Features from './Features.astro';
+import GetStarted from './GetStarted.astro';
 import Install from './Install.astro';
 import Showcase from './Showcase.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** The demo below as it was published, with `autocue publish docs/public/demo` from the project's own account. */
+const published = `${base}/autocue.dev/plan-the-weekend/`;
 ---
 
 <div class="landing not-content">
@@ -17,6 +20,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     </p>
     <div class="actions">
       <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
+      <LinkButton href={`${base}/explore/`} variant="secondary">Explore demos</LinkButton>
     </div>
     <Install />
   </header>
@@ -24,8 +28,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <section aria-label="A prompt, the flow it became and the video">
     <Showcase />
     <p class="note">
-      Claude Code wrote the flow from the prompt.{' '}
-      <a href={`${base}/demo/index.html`}>See the page you can share</a>.
+      Claude Code wrote the flow from the prompt. <a href={published}>See the page you can share</a>.
     </p>
   </section>
 
@@ -33,12 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <Features />
   </section>
 
-  <section class="end">
-    <h2>Make a demo of your app</h2>
-    <div class="actions">
-      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Get started</LinkButton>
-    </div>
-  </section>
+  <GetStarted title="Make a demo of your app" />
 </div>
 
 <style>
@@ -52,12 +50,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     min-width: 0;
   }
   h1,
-  h2,
   p {
     margin: 0;
   }
-  h1,
-  h2 {
+  h1 {
     color: var(--sl-color-white);
     font-weight: 650;
     letter-spacing: -0.025em;
@@ -68,16 +64,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     font-size: clamp(2.4rem, 1.4rem + 4.4vw, 4.5rem);
     line-height: 1.05;
   }
-  h2 {
-    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
-    line-height: 1.15;
-  }
   p {
     color: var(--sl-color-gray-2);
     text-wrap: pretty;
   }
-  header,
-  .end {
+  header {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -109,17 +100,5 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   }
   .note a {
     color: var(--sl-color-text-accent);
-  }
-  .end {
-    padding: clamp(2rem, 6vw, 4rem) 1.5rem;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 1.25rem;
-    background:
-      radial-gradient(
-        circle at 50% 120%,
-        color-mix(in oklab, var(--sl-color-accent) 30%, transparent),
-        transparent 65%
-      ),
-      var(--landing-panel);
   }
 </style>

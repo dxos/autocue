@@ -82,6 +82,6 @@ Paths are relative to the config file. Times are in milliseconds.
 | Variable                                                   | What it does                                                                        |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `AUTOCUE_S3_ACCESS_KEY_ID`, `AUTOCUE_S3_SECRET_ACCESS_KEY` | Credentials for `upload`. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` also work |
-| `AUTOCUE_VIEWER_URL`                                       | The site whose address `publish` prints. `https://demo.autocue.dev` by default      |
+| `AUTOCUE_VIEWER_URL`                                       | The site whose address `publish` prints. `https://autocue.dev` by default           |
 | `FFMPEG_PATH`                                              | The ffmpeg to use                                                                   |
 | `HEYGEN_API_KEY`                                           | Key for HeyGen voices                                                               |

@@ -1,0 +1,9 @@
+---
+import SocialPage from '../components/SocialPage.astro';
+
+/** The page for every published demo. The server fills in its title, description, picture and data. */
+---
+
+<SocialPage title="Demo" description="Demo" page="demo" image="https://autocue.dev/icon.svg">
+  <script type="application/json" id="data" is:inline></script>
+</SocialPage>

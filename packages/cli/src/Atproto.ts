@@ -1,15 +1,16 @@
 import type {
+  NodeOAuthClient,
   LoopbackRedirectURI,
   NodeSavedSession,
   NodeSavedState,
   OAuthSession,
 } from '@atproto/oauth-client-node';
-import { Config, Console, Deferred, Effect, FileSystem, Path, Predicate, Schema } from 'effect';
+import { Config, Console, Deferred, Effect, FileSystem, Option, Path, Predicate, Schema } from 'effect';
 import { HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
 import { fail, failedTo } from './AutocueError.ts';
 import { POST_COLLECTION } from './Bluesky.ts';
-import { BLUESKY_SCOPE, clientMetadata, SCOPE } from './ClientMetadata.ts';
+import { clientMetadata, SCOPE } from './ClientMetadata.ts';
 import { configDirectory } from './Directories.ts';
 import { exec } from './Exec.ts';
 import { localPort, localServer } from './LocalServer.ts';
@@ -88,7 +89,7 @@ const makeClient = Effect.fnUntraced(function* (port?: number) {
       const metadata = local
         ? atproto.atprotoLoopbackClientMetadata(
             atproto.buildAtprotoLoopbackClientId({
-              scope: BLUESKY_SCOPE,
+              scope: SCOPE,
               redirect_uris: ['http://127.0.0.1/callback'],
             }),
           )
@@ -159,7 +160,7 @@ const openBrowser = (url: string) => {
 
 export type Permission = { collection: string; action: 'create' | 'delete' };
 
-/** Whether a granted scope covers this. A sign-in keeps the scope it was given, and autocue has asked for more since. */
+/** Whether a granted scope covers this. */
 export const grants = (scope: string, { collection, action }: Permission) => {
   const granted = scope.split(' ');
   return (
@@ -173,23 +174,66 @@ export const grants = (scope: string, { collection, action }: Permission) => {
   );
 };
 
-export const allows = (session: OAuthSession, permission: Permission) =>
+/** What publishing and deleting a demo and its post take, which is what `login` asks for. */
+const EVERYTHING = [COLLECTION, POST_COLLECTION].flatMap((collection): ReadonlyArray<Permission> => [
+  { collection, action: 'create' },
+  { collection, action: 'delete' },
+]);
+
+/** The first of these that a sign-in lacks. */
+const lacks = (session: OAuthSession, needed: ReadonlyArray<Permission>) =>
   Effect.tryPromise({
     try: () => session.getTokenInfo(false),
     catch: failedTo('see what your sign-in allows'),
-  }).pipe(Effect.map(({ scope }) => grants(scope, permission)));
+  }).pipe(Effect.map(({ scope }) => needed.find((permission) => !grants(scope, permission))));
+
+/** Stops a command whose sign-in does not allow all that it does, such as one from an older autocue. */
+export const requirePermissions = Effect.fn('requirePermissions')(function* (
+  { name, session }: Pick<SignedIn, 'name' | 'session'>,
+  needed: ReadonlyArray<Permission>,
+) {
+  const lacking = yield* lacks(session, needed);
+  if (lacking) {
+    return yield* fail(
+      `your sign-in does not let autocue ${lacking.action} ${lacking.collection} records. Run \`autocue login ${name}\` again.`,
+    );
+  }
+});
+
+const Described = Schema.Struct({ handle: Schema.String, handleIsCorrect: Schema.Boolean });
+
+/** The account's handle, which its demos have in their addresses. Its own server knows it when a lookup fails. */
+const findHandle = Effect.fn('findHandle')(function* (client: NodeOAuthClient, session: OAuthSession) {
+  const found = yield* Effect.option(
+    Effect.tryPromise((signal) => client.identityResolver.resolve(session.did, { signal })),
+  );
+  if (Option.isSome(found) && found.value.handle !== 'handle.invalid') {
+    const handle: string = found.value.handle;
+    return Option.some(handle);
+  }
+  const query = new URLSearchParams({ repo: session.did });
+  return yield* Effect.tryPromise(() =>
+    session
+      .fetchHandler(`/xrpc/com.atproto.repo.describeRepo?${query}`)
+      .then((response): Promise<unknown> => response.json()),
+  ).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Described)),
+    Effect.option,
+    Effect.map(Option.filter(({ handleIsCorrect }) => handleIsCorrect)),
+    Effect.map(Option.map(({ handle }) => handle)),
+  );
+});
 
 const name = ({ did, handle }: { did: string; handle?: string | undefined }) => handle ?? did;
 
 export const login = Effect.fn('login')(
-  function* (options: { account: string; browser: boolean; bluesky: boolean }) {
+  function* (options: { account: string; browser: boolean }) {
     const { port, callback, reply } = yield* listen;
     const client = yield* makeClient(port);
     const account = options.account.replace(/^@/, '');
     const attempt = <A>(run: (signal: AbortSignal) => Promise<A>) =>
       Effect.tryPromise({ try: run, catch: failedTo(`sign in as ${account}`) });
-    const scope = options.bluesky ? BLUESKY_SCOPE : SCOPE;
-    const url = yield* attempt((signal) => client.authorize(account, { scope, signal }));
+    const url = yield* attempt((signal) => client.authorize(account, { scope: SCOPE, signal }));
     yield* Console.error(`Sign in on your account's own page:\n${url}`);
     if (options.browser) {
       yield* openBrowser(url.href);
@@ -205,27 +249,21 @@ export const login = Effect.fn('login')(
         return yield* fail('the sign-in was declined');
       }
       const { session } = yield* attempt(() => client.callback(params));
-      const needed: ReadonlyArray<Permission> = [
-        { collection: COLLECTION, action: 'delete' },
-        ...(options.bluesky ? [{ collection: POST_COLLECTION, action: 'create' } as const] : []),
-      ];
-      for (const permission of needed) {
-        if (!(yield* allows(session, permission))) {
-          yield* Effect.ignore(attempt(() => session.signOut()));
-          return yield* fail(
-            `could not sign in as ${account}: the server did not allow autocue to write ${permission.collection} records`,
-          );
-        }
+      const lacking = yield* lacks(session, EVERYTHING);
+      if (lacking) {
+        yield* Effect.ignore(attempt(() => session.signOut()));
+        return yield* fail(
+          `could not sign in as ${account}: the server did not allow autocue to ${lacking.action} ${lacking.collection} records`,
+        );
       }
-      const { handle } = yield* attempt(() => client.identityResolver.resolve(session.did));
+      const handle = Option.getOrUndefined(yield* findHandle(client, session));
       const saved = yield* readAccount;
       if (!saved) {
         return yield* fail(`could not sign in as ${account}: the session was not saved`);
       }
-      const known: string | undefined = handle === 'handle.invalid' ? undefined : handle;
-      yield* writeAccount({ ...saved, handle: known });
+      yield* writeAccount({ ...saved, handle });
       const did: string = session.did;
-      return { did, handle: known };
+      return { did, handle };
     }).pipe(
       Effect.tap((account) => reply(`Signed in as ${name(account)}. You can close this page.`)),
       Effect.tapError(() => reply('Autocue could not sign in. The terminal says why.')),
@@ -239,7 +277,7 @@ export const login = Effect.fn('login')(
 export type SignedIn = { did: string; name: string; session: OAuthSession };
 
 /** The account that `login` left, with its tokens renewed if they were old. */
-export const signedIn = Effect.gen(function* () {
+export const signedIn = Effect.fn('signedIn')(function* (needed: ReadonlyArray<Permission>) {
   const account = yield* readAccount;
   if (!account) {
     return yield* fail('sign in first: autocue login <your handle>');
@@ -253,6 +291,7 @@ export const signedIn = Effect.gen(function* () {
       ),
   });
   const result: SignedIn = { did: account.did, name: name(account), session };
+  yield* requirePermissions(result, needed);
   return result;
 });
 

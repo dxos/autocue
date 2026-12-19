@@ -1,0 +1,45 @@
+---
+import { LinkButton } from '@astrojs/starlight/components';
+
+/** What a page ends with: the way to a first demo. */
+type Props = { title: string };
+const { title } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<section>
+  <h2>{title}</h2>
+  <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Get started</LinkButton>
+</section>
+
+<style>
+  section {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    padding: clamp(2rem, 6vw, 4rem) 1.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 1.25rem;
+    background:
+      radial-gradient(
+        circle at 50% 120%,
+        color-mix(in oklab, var(--sl-color-accent) 30%, transparent),
+        transparent 65%
+      ),
+      var(--landing-panel);
+    text-align: center;
+  }
+  h2 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  /* Starlight leaves room for a button after it. */
+  section > :global(a) {
+    margin: 0;
+  }
+</style>

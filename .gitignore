@@ -8,5 +8,7 @@ packages/cli/assets/
 .DS_Store
 .env
 *.tgz
+docs/public/app/
+docs/src/app.json
 docs/src/content/docs/reference/commands.md
 packages/cli/README.md

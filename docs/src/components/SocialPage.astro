@@ -1,0 +1,65 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+import app from '../app.json';
+
+/** One of the site's own pages, whose content comes from the player package and fills `#app`. */
+type Props = { title: string; description: string; page: 'explore' | 'demo' | 'signed-in'; image?: string };
+const { title, description, page, image } = Astro.props;
+
+Astro.locals.social = true;
+// The app's styles come after Starlight's where both have a say, except for what it resets.
+const layers =
+  'properties, theme, dx-tokens, base, dx-base, starlight, user-tokens, tw-base, components, dx-components, tw-components, utilities';
+---
+
+<StarlightPage
+  frontmatter={{
+    title,
+    description,
+    template: 'splash',
+    pagefind: false,
+    // Starlight's own heading would not know the demo's title, so it is left empty and hidden.
+    hero: { title: '' },
+    head: [
+      { tag: 'style', content: `@layer ${layers};` },
+      { tag: 'link', attrs: { rel: 'stylesheet', href: app.style } },
+      { tag: 'script', attrs: { type: 'module', src: app.script } },
+      ...(image ? [{ tag: 'meta' as const, attrs: { property: 'og:image', content: image } }] : []),
+      ...(page === 'explore'
+        ? []
+        : [{ tag: 'meta' as const, attrs: { name: 'robots', content: 'noindex' } }]),
+    ],
+  }}
+>
+  <div class:list={['social not-content', page]}>
+    <slot />
+    <div id="app" data-page={page}></div>
+    <slot name="after" />
+  </div>
+</StarlightPage>
+
+<style is:global>
+  :root:has(.social) {
+    --sl-content-width: 76rem;
+    --dx-surface-base: var(--sl-color-bg);
+    /* React UI fixes the weight this way for a font that this site does not use. */
+    font-variation-settings: normal;
+    /* Its orange looks like a warning in this site's colours. */
+    --color-focus: var(--sl-color-text-accent);
+  }
+  :root:has(.social:not(.explore)) body {
+    background: var(--sl-color-bg);
+  }
+  .social {
+    padding-bottom: 2rem;
+  }
+  .social.explore {
+    padding-top: clamp(1rem, 4vw, 3rem);
+  }
+  /* About as tall as a demo, so that the footer does not jump when one fills in. */
+  #app {
+    color: var(--color-fg);
+    min-height: 70vh;
+  }
+</style>

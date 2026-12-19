@@ -25,5 +25,6 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
       - run: pnpm --filter @dxos/autocue exec playwright install --with-deps chromium
       - run: pnpm run check
+      # The tests of the site serve what this builds.
+      - run: pnpm --filter @autocue/docs build
       - run: pnpm test:e2e
-      - run: pnpm run docs:build

@@ -80,23 +80,45 @@ const singleFile = (): Plugin => ({
   },
 });
 
-export default defineConfig({
-  resolve: {
-    // React UI's helpers import these Node modules, which its own packages stand in for in a browser.
-    alias: [
-      { find: /^(node:)?util$/, replacement: '@dxos/node-std/util' },
-      { find: /^(node:)?crypto$/, replacement: '@dxos/node-std/crypto' },
-    ],
-  },
-  plugins: [react(), iconSprite(), ThemePlugin(), licenses(), singleFile()],
-  build: {
-    // The first with `light-dark()`. For older ones it is rewritten in a way that loses React UI's colours.
-    target: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
-    modulePreload: false,
-    cssCodeSplit: false,
-    assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-    chunkSizeWarningLimit: 2_000,
-    reportCompressedSize: false,
-    rolldownOptions: { output: { codeSplitting: false } },
-  },
+/** `--mode site` makes the part of autocue.dev that is not static, for the docs to load. Otherwise, a bundle's page. */
+export default defineConfig(({ mode }) => {
+  const site = mode === 'site';
+  return {
+    resolve: {
+      // React UI's helpers import these Node modules, which its own packages stand in for in a browser.
+      alias: [
+        { find: /^(node:)?util$/, replacement: '@dxos/node-std/util' },
+        { find: /^(node:)?crypto$/, replacement: '@dxos/node-std/crypto' },
+      ],
+    },
+    // The site loads its files from where the docs put them.
+    base: site ? '/app/' : '/',
+    plugins: [react(), iconSprite(), ThemePlugin(), licenses(), ...(site ? [] : [singleFile()])],
+    build: {
+      outDir: site ? 'dist/site' : 'dist',
+      emptyOutDir: site,
+      // The first with `light-dark()`. For older ones it is rewritten in a way that loses React UI's colours.
+      target: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+      modulePreload: false,
+      cssCodeSplit: false,
+      chunkSizeWarningLimit: 2_000,
+      reportCompressedSize: false,
+      ...(site
+        ? {
+            manifest: 'manifest.json',
+            rolldownOptions: {
+              input: 'src/site/main.tsx',
+              output: {
+                entryFileNames: '[name]-[hash].js',
+                chunkFileNames: '[name]-[hash].js',
+                assetFileNames: '[name]-[hash][extname]',
+              },
+            },
+          }
+        : {
+            assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+            rolldownOptions: { output: { codeSplitting: false } },
+          }),
+    },
+  };
 });

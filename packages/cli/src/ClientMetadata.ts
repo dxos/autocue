@@ -2,11 +2,13 @@ import type { OAuthClientMetadataInput } from '@atproto/oauth-client-node';
 
 /** What autocue tells an atproto server about itself when someone signs in. autocue.dev serves it at `client_id`. */
 
-/** Enough to add, replace and delete `place.wisp.fs` records and their files, and nothing else in the account. */
-export const SCOPE = 'atproto repo:place.wisp.fs?action=create&action=update&action=delete blob:*/*';
+/** Enough to add and delete demos, the posts about them, and their files. */
+export const SCOPE =
+  'atproto repo:place.wisp.fs?action=create&action=delete repo:app.bsky.feed.post?action=create&action=delete blob:*/*';
 
-/** The same, and writing Bluesky posts. Asked for only by `autocue login --bluesky`. */
-export const BLUESKY_SCOPE = `${SCOPE} repo:app.bsky.feed.post?action=create`;
+/** What 0.3.0 asks for, whose sign-in a server would refuse if this were not listed too. */
+const SCOPE_0_3 =
+  'repo:place.wisp.fs?action=create&action=update&action=delete repo:app.bsky.feed.post?action=create';
 
 export const CLIENT_ID = 'https://autocue.dev/oauth-client-metadata.json';
 
@@ -18,8 +20,7 @@ export const clientMetadata: OAuthClientMetadataInput = {
   redirect_uris: ['http://127.0.0.1/callback'],
   response_types: ['code'],
   grant_types: ['authorization_code', 'refresh_token'],
-  // The most that a sign-in may ask for.
-  scope: BLUESKY_SCOPE,
+  scope: `${SCOPE} ${SCOPE_0_3}`,
   token_endpoint_auth_method: 'none',
   application_type: 'native',
   dpop_bound_access_tokens: true,

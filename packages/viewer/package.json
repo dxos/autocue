@@ -2,7 +2,7 @@
   "name": "@autocue/viewer",
   "version": "0.0.0",
   "private": true,
-  "description": "The Worker that shows demos published with `autocue publish`.",
+  "description": "The Worker behind autocue.dev: its static pages, Explore, and published demos.",
   "license": "MIT",
   "type": "module",
   "scripts": {

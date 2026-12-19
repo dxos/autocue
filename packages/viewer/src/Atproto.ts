@@ -6,6 +6,7 @@ import {
   PlcDidDocumentResolver,
   WebDidDocumentResolver,
   WellKnownHandleResolver,
+  XrpcHandleResolver,
 } from '@atcute/identity-resolver';
 import { isActorIdentifier } from '@atcute/lexicons/syntax';
 import { Effect, Schema, Stream } from 'effect';
@@ -14,8 +15,11 @@ import { type Blob, COLLECTION, Site } from '../../cli/src/Wisp.ts';
 
 /** Reads public records and files from the server of whoever published them. */
 
-/** There is nothing to show, and why. */
-export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', { message: Schema.String }) {}
+/** There is nothing to show, and why. `gone` is for a demo that its account does not have. */
+export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', {
+  message: Schema.String,
+  gone: Schema.optionalKey(Schema.Boolean),
+}) {}
 /** The server that keeps a demo did not give it. */
 export class Unanswered extends Schema.TaggedError<Unanswered>()('Unanswered', { message: Schema.String }) {}
 
@@ -30,7 +34,7 @@ const TIMEOUT = '10 seconds';
 const MAX_JSON = 4_000_000;
 
 /** `fetch` itself rather than Effect's client: the runtime can then pass a video on without this Worker touching it. */
-const get = (url: string) =>
+export const get = (url: string) =>
   Effect.tryPromise({ try: (signal) => fetch(url, { signal }), catch: unanswered }).pipe(
     Effect.timeoutOrElse({
       duration: TIMEOUT,
@@ -62,17 +66,26 @@ export const readText = Effect.fnUntraced(function* ({ body }: Response) {
 });
 
 /** Finds the account by handle or DID, and checks that each names the other. */
-export const findPublisher = Effect.fn('findPublisher')(function* (actor: string, plcUrl: string) {
+export const findPublisher = Effect.fn('findPublisher')(function* (
+  actor: string,
+  { plcUrl, appViewUrl }: { plcUrl: string; appViewUrl: string },
+) {
   if (!isActorIdentifier(actor)) {
     return yield* notFound(`${actor} is not a handle`);
   }
+  const direct = new CompositeHandleResolver({
+    methods: {
+      dns: new DohJsonHandleResolver({ dohUrl: 'https://cloudflare-dns.com/dns-query' }),
+      http: new WellKnownHandleResolver(),
+    },
+  });
+  const bluesky = new XrpcHandleResolver({ serviceUrl: appViewUrl });
   const resolver = new LocalActorResolver({
-    handleResolver: new CompositeHandleResolver({
-      methods: {
-        dns: new DohJsonHandleResolver({ dohUrl: 'https://cloudflare-dns.com/dns-query' }),
-        http: new WellKnownHandleResolver(),
-      },
-    }),
+    // Bluesky may know a handle whose own site does not answer just now.
+    handleResolver: {
+      resolve: (handle, options) =>
+        direct.resolve(handle, options).catch(() => bluesky.resolve(handle, options)),
+    },
     didDocumentResolver: new CompositeDidDocumentResolver({
       methods: { plc: new PlcDidDocumentResolver({ apiUrl: plcUrl }), web: new WebDidDocumentResolver() },
     }),
@@ -97,7 +110,7 @@ export const readSite = Effect.fn('readSite')(function* ({ did, pds }: Publisher
   const response = yield* get(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
   // A server answers 400 for a record that is not there.
   if (response.status === 400 || response.status === 404) {
-    return yield* notFound(`there is no demo named ${name}`);
+    return yield* new NotFound({ message: `there is no demo named ${name}`, gone: true });
   }
   if (!response.ok) {
     return yield* unanswered(`${pds} answered ${response.status}`);

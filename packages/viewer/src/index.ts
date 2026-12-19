@@ -1,27 +1,34 @@
 import { Cause, Context, Effect, Schema } from 'effect';
 
-import icon from '../../../docs/public/icon.svg';
 import { bundleFiles, Manifest } from '../../cli/src/Manifest.ts';
-import { renderPage } from '../../cli/src/Page.ts';
 import { Site, siteFiles } from '../../cli/src/Wisp.ts';
-import template from '../../player/dist/index.html';
-import { findPublisher, notFound, Publisher, readSite, readText } from './Atproto.ts';
+import { Author, SORTS, Thread } from './Api.ts';
+import { findAccounts, getThread } from './AppView.ts';
+import { findPublisher, notFound, Publisher, readSite, readText, unanswered } from './Atproto.ts';
 import { getBlob, remember } from './Cache.ts';
+import { Explore } from './Explore.ts';
+import { demoPage, nameOf } from './Page.ts';
+import { staticFile } from './Static.ts';
+
+export { Explore };
 
 /**
- * Shows the demos people publish with `autocue publish`, at `/<handle>/<name>/`. Anyone can publish anything, so none of
- * it runs here: the page is always our own, filled from a manifest that fits the schema, and a file is served only if the
- * manifest names it, as a type that a browser does not run.
+ * Serves autocue.dev. Its docs and other pages are static, and this adds the demos people publish with `autocue publish`,
+ * at `/<handle>/<name>/`. Anyone can publish anything, and visitors sign in on this site, so none of it runs here: the
+ * page is always our own, filled from a manifest that fits the schema, and a file is served only if the manifest names
+ * it, as a type that a browser does not run.
  */
 
 type Bindings = {
   PLC_URL: string;
+  APPVIEW_URL: string;
   BLOCKED: ReadonlyArray<string>;
   LIMITER: RateLimit;
+  ASSETS: Fetcher;
+  EXPLORE: DurableObjectNamespace<Explore>;
 };
 class Env extends Context.Service<Env, Bindings>()('autocue/viewer/Env') {}
-
-const GUIDE = 'https://autocue.dev/start/publish/';
+class Execution extends Context.Service<Execution, ExecutionContext>()('autocue/viewer/Execution') {}
 
 const TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -38,59 +45,55 @@ const COMMON = {
   'x-robots-tag': 'noindex',
 };
 
-const hash = (script: string) =>
-  Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(script))).pipe(
-    Effect.map((digest) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`),
-  );
-
-/** Runs the scripts of our own page and nothing else, whatever the manifest says. */
-const makePolicy = Effect.gen(function* () {
-  const scripts = template.matchAll(/<script(?! type="application\/json")[^>]*>([\s\S]*?)<\/script>/g);
-  const hashes = yield* Effect.forEach(scripts, ([, script = '']) => hash(script));
-  return [
-    "default-src 'none'",
-    `script-src ${hashes.join(' ')}`,
-    "style-src 'unsafe-inline'",
-    "img-src 'self' data:",
-    "media-src 'self' data: blob:",
-    'font-src data:',
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join('; ');
-});
-// The text is kept, and not the work of making it: a Worker may not wait for what another request started.
-let made: string | undefined;
-const policy = Effect.suspend(() =>
-  made === undefined
-    ? Effect.tap(makePolicy, (text) =>
-        Effect.sync(() => {
-          made = text;
-        }),
-      )
-    : Effect.succeed(made),
-);
-
 const PUBLISHER_SECONDS = 300;
 const SITE_SECONDS = 30;
+const THREAD_SECONDS = 20;
+const ACCOUNTS_SECONDS = 300;
+const LISTING_SECONDS = 30;
+
+const explore = Effect.map(Env, ({ EXPLORE }) => EXPLORE.get(EXPLORE.idFromName('explore')));
+
+/** Goes on after the answer is sent, which it must not hold up or spoil. */
+const later = <R>(effect: Effect.Effect<unknown, unknown, R>) =>
+  Effect.gen(function* () {
+    const execution = yield* Execution;
+    const context = yield* Effect.context<R>();
+    execution.waitUntil(
+      effect.pipe(
+        Effect.catchCause((cause) => Effect.logError(Cause.pretty(cause))),
+        Effect.runPromiseWith(context),
+      ),
+    );
+  });
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
 
-const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
+const lookUp = Effect.fnUntraced(function* (actor: string) {
   const env = yield* Env;
   const publisher = yield* remember(
     `publisher/${encodeURIComponent(actor)}`,
     PUBLISHER_SECONDS,
     Publisher,
-    findPublisher(actor, env.PLC_URL),
+    findPublisher(actor, { plcUrl: env.PLC_URL, appViewUrl: env.APPVIEW_URL }),
   );
-  if (env.BLOCKED.includes(publisher.did)) {
-    return yield* notFound('this account is not shown here');
-  }
+  return env.BLOCKED.includes(publisher.did) ? yield* notFound('this account is not shown here') : publisher;
+});
+
+const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
+  const publisher = yield* lookUp(actor);
   const site = yield* remember(
     `site/${publisher.did}/${encodeURIComponent(name)}`,
     SITE_SECONDS,
     Site,
     readSite(publisher, name),
+  ).pipe(
+    Effect.tapError((error) =>
+      error._tag === 'NotFound' && error.gone
+        ? later(
+            Effect.flatMap(explore, (listed) => Effect.tryPromise(() => listed.remove(publisher.did, name))),
+          )
+        : Effect.void,
+    ),
   );
   const files = siteFiles(site);
   const entry = files.get('autocue.json');
@@ -102,12 +105,18 @@ const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
       Effect.fail(notFound(`${name} is not a demo that this site can read`)),
     ),
   );
-  return { publisher, files, manifest };
+  // Only the publisher's own post, as anyone can name any.
+  const post = manifest.post?.startsWith(`at://${publisher.did}/app.bsky.feed.post/`)
+    ? manifest.post
+    : undefined;
+  return { publisher, files, manifest, post };
 });
+
+const escapeText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 const message = (status: number, text: string) =>
   new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Autocue</title><style>:root{color-scheme:light dark}body{font:1.1rem/1.5 system-ui;display:grid;place-items:center;min-height:90vh;margin:0 1.5rem}</style><main><p>${text}</p><p><a href="https://autocue.dev">What is Autocue?</a></p></main>`,
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Autocue</title><link rel="icon" href="/icon.svg"><style>:root{color-scheme:light dark}body{font:1.1rem/1.5 system-ui;display:grid;place-items:center;min-height:90vh;margin:0 1.5rem}</style><main><p>${escapeText(text)}</p><p><a href="/explore/">See other demos</a></p></main>`,
     {
       status,
       headers: {
@@ -118,49 +127,48 @@ const message = (status: number, text: string) =>
     },
   );
 
-const show = Effect.fn('show')(function* (request: Request) {
-  const url = new URL(request.url);
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    return new Response('only GET and HEAD', { status: 405, headers: { allow: 'GET, HEAD' } });
+const json = (value: unknown, seconds: number) =>
+  Response.json(value, { headers: { ...COMMON, 'cache-control': `public, max-age=${seconds}` } });
+
+const showPage = Effect.fn('showPage')(function* (url: URL, actor: string, name: string) {
+  const { ASSETS, PLC_URL } = yield* Env;
+  const { publisher, manifest, post } = yield* findDemo(actor, name);
+  const [demo] = manifest.demos;
+  const video = demo.videos.find(({ src }) => src.endsWith('.mp4'))?.src;
+  if (post && video) {
+    const found = {
+      did: publisher.did,
+      name,
+      post,
+      handle: nameOf(publisher),
+      title: manifest.title,
+      seconds: demo.seconds,
+      poster: demo.poster,
+      video,
+    };
+    yield* later(Effect.flatMap(explore, (listed) => Effect.tryPromise(() => listed.add(found))));
   }
-  if (url.pathname === '/') {
-    return Response.redirect(GUIDE, 302);
-  }
-  // Demo pages hold the icon, but Safari only takes one from an address, and other pages here have none.
-  if (url.pathname === '/favicon.ico') {
-    return new Response(icon, {
-      headers: { ...COMMON, 'cache-control': 'public, max-age=86400', 'content-type': 'image/svg+xml' },
-    });
-  }
-  const [actor = '', name = '', ...rest] = yield* Effect.try({
-    try: () => decodeURIComponent(url.pathname.slice(1)).split('/'),
-    catch: () => notFound('the address is not one that a browser makes'),
+  const response = yield* demoPage({
+    assets: ASSETS,
+    origin: url.origin,
+    local: PLC_URL.startsWith('http://'),
+    manifest,
+    publisher,
+    name,
   });
-  if (!actor || !name) {
-    return yield* notFound('there is no demo at this address');
+  for (const [key, value] of Object.entries(COMMON)) {
+    response.headers.set(key, value);
   }
-  if (rest.length === 0) {
-    return Response.redirect(`${url.origin}/${encodeURIComponent(actor)}/${encodeURIComponent(name)}/`, 301);
-  }
-  const { publisher, files, manifest } = yield* findDemo(actor.toLowerCase(), name);
-  const file = rest.join('/');
-  if (file === '') {
-    const address = `${url.origin}/${publisher.did === actor ? actor : publisher.handle}/${name}/`;
-    const { archive: _, ...shown } = manifest;
-    const page = renderPage(
-      template,
-      { ...shown, publisher: publisher.handle === 'handle.invalid' ? publisher.did : publisher.handle },
-      { url: address, image: new URL(manifest.demos[0].poster, address).href },
-    );
-    return new Response(page, {
-      headers: {
-        ...COMMON,
-        'cache-control': 'no-cache',
-        'content-security-policy': yield* policy,
-        'content-type': 'text/html; charset=utf-8',
-      },
-    });
-  }
+  return response;
+});
+
+const showFile = Effect.fn('showFile')(function* (
+  request: Request,
+  actor: string,
+  name: string,
+  file: string,
+) {
+  const { publisher, files, manifest } = yield* findDemo(actor, name);
   const node = bundleFiles(manifest).includes(file) ? files.get(file) : undefined;
   if (!node) {
     return yield* notFound('there is no such file in this demo');
@@ -171,32 +179,118 @@ const show = Effect.fn('show')(function* (request: Request) {
     headers.set(key, value);
   }
   headers.set('accept-ranges', 'bytes');
-  // The address stays the same when a demo is published again.
+  // The address is free again once a demo is deleted.
   headers.set('cache-control', 'public, max-age=60');
   headers.set('content-security-policy', "default-src 'none'; sandbox");
   headers.set('content-type', typeOf(file));
   return new Response(found.body, { status: found.status, headers });
 });
 
-const escapeText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const listDemos = Effect.fn('listDemos')(function* (query: URLSearchParams) {
+  const { BLOCKED } = yield* Env;
+  const sort = SORTS.find((each) => each === query.get('sort')) ?? 'popular';
+  const from = Math.min(10_000, Math.max(0, Math.trunc(Number(query.get('from')) || 0)));
+  const listed = yield* explore;
+  const { demos, next } = yield* Effect.tryPromise({
+    try: async () => listed.list(sort, from),
+    catch: unanswered,
+  });
+  return json({ demos: demos.filter(({ did }) => !BLOCKED.includes(did)), next }, LISTING_SECONDS);
+});
+
+/** Suggests accounts to sign in with. It asks from here, so Bluesky is not told who is about to. */
+const suggestAccounts = Effect.fn('suggestAccounts')(function* (query: string) {
+  const { APPVIEW_URL, BLOCKED } = yield* Env;
+  const asked = query.trim().toLowerCase().slice(0, 64);
+  const accounts = yield* remember(
+    `accounts/${encodeURIComponent(asked)}`,
+    ACCOUNTS_SECONDS,
+    Schema.Array(Author),
+    asked ? findAccounts(APPVIEW_URL, asked) : Effect.succeed([]),
+  );
+  return json(
+    accounts.filter(({ did }) => !BLOCKED.includes(did)),
+    ACCOUNTS_SECONDS,
+  );
+});
+
+const showComments = Effect.fn('showComments')(function* (actor: string, name: string) {
+  const { APPVIEW_URL } = yield* Env;
+  const { publisher, post } = yield* findDemo(actor, name);
+  if (!post) {
+    return json({}, THREAD_SECONDS);
+  }
+  const thread = yield* remember(
+    `thread/${publisher.did}/${post.split('/').at(-1)}`,
+    THREAD_SECONDS,
+    Schema.Struct({ thread: Schema.optionalKey(Thread) }),
+    Effect.map(getThread(APPVIEW_URL, post), (thread) => (thread ? { thread } : {})),
+  );
+  return json(thread, 0);
+});
+
+const answer = Effect.fn('answer')(function* (request: Request) {
+  const { ASSETS, PLC_URL } = yield* Env;
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('only GET and HEAD', { status: 405, headers: { allow: 'GET, HEAD' } });
+  }
+  const url = new URL(request.url);
+  const [first = '', name = '', ...rest] = yield* Effect.try({
+    try: () => decodeURIComponent(url.pathname.slice(1)).split('/'),
+    catch: () => notFound('the address is not one that a browser makes'),
+  });
+  const actor = first.toLowerCase();
+  if (first === 'api') {
+    switch (name) {
+      case 'explore':
+        return yield* listDemos(url.searchParams);
+      case 'accounts':
+        return yield* suggestAccounts(url.searchParams.get('q') ?? '');
+      case 'comments':
+        return yield* showComments(rest[0] ?? '', rest[1] ?? '');
+      // For a sign-in on this computer, whose accounts are in a directory on this computer too.
+      case 'plc':
+        return new Response(PLC_URL, { headers: COMMON });
+    }
+  }
+  // Signing in with a handle asks this site for the account, rather than tell someone else who is signing in.
+  if (url.pathname === '/xrpc/com.atproto.identity.resolveHandle') {
+    const { did } = yield* lookUp(url.searchParams.get('handle')?.toLowerCase() ?? '');
+    return json({ did }, 0);
+  }
+  // Every handle has a dot and every DID a colon, which no page of the site's own does.
+  if (!/[.:]/.test(actor) || !name) {
+    // The page that demos are put into is not one to open by itself.
+    const asked = url.pathname.startsWith('/demo-page') ? new Request(new URL('/nothing', url)) : request;
+    return yield* staticFile(ASSETS, asked);
+  }
+  if (rest.length === 0) {
+    return Response.redirect(`${url.origin}/${encodeURIComponent(actor)}/${encodeURIComponent(name)}/`, 301);
+  }
+  const file = rest.join('/');
+  return yield* file === '' ? showPage(url, actor, name) : showFile(request, actor, name, file);
+});
 
 const handle = Effect.fn('handle')(
   function* (request: Request) {
     const { LIMITER } = yield* Env;
     const key = request.headers.get('cf-connecting-ip') ?? '';
     const { success } = yield* Effect.promise(() => LIMITER.limit({ key }));
-    return success ? yield* show(request) : message(429, 'Too many requests. Try again in a minute.');
+    return success ? yield* answer(request) : message(429, 'Too many requests. Try again in a minute.');
   },
-  Effect.catchTag('NotFound', (error) =>
-    Effect.succeed(message(404, `Nothing to show: ${escapeText(error.message)}.`)),
-  ),
+  Effect.catchTag('NotFound', (error) => Effect.succeed(message(404, `Nothing to show: ${error.message}.`))),
   Effect.catchCause((cause) =>
     Effect.logError(Cause.pretty(cause)).pipe(
-      Effect.as(message(502, 'The server that keeps this demo did not answer. Try again in a moment.')),
+      Effect.as(message(502, 'The server that keeps this did not answer. Try again in a moment.')),
     ),
   ),
 );
 
 export default {
-  fetch: (request, env) => handle(request).pipe(Effect.provideService(Env, env), Effect.runPromise),
+  fetch: (request, env, execution) =>
+    handle(request).pipe(
+      Effect.provideService(Env, env),
+      Effect.provideService(Execution, execution),
+      Effect.runPromise,
+    ),
 } satisfies ExportedHandler<Bindings>;

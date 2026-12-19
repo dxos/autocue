@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Clock, Effect, Random } from 'effect';
 
 import { fail } from './AutocueError.ts';
 import type { BundledDemo } from './Manifest.ts';
@@ -7,6 +7,20 @@ import type { Blob } from './Wisp.ts';
 /** A Bluesky post that plays a published demo, and links to its page. */
 
 export const POST_COLLECTION = 'app.bsky.feed.post';
+
+const DIGITS = '234567abcdefghijklmnopqrstuvwxyz';
+/** A key for a record that is yet to be written, in the form that atproto gives a post: when it was made, sortable. */
+export const tid = Effect.gen(function* () {
+  const now = BigInt(yield* Clock.currentTimeMillis) * 1_000n;
+  const clock = BigInt(yield* Random.nextIntBetween(0, 1_024));
+  let left = (now << 10n) | clock;
+  let key = '';
+  while (key.length < 13) {
+    key = `${DIGITS[Number(left & 31n)]}${key}`;
+    left >>= 5n;
+  }
+  return key;
+});
 
 const MAX_CHARACTERS = 300;
 const MAX_BYTES = 3_000;

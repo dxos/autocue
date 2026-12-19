@@ -2,15 +2,16 @@
   "name": "@autocue/player",
   "version": "0.3.0",
   "private": true,
-  "description": "The single-file page that plays an autocue bundle.",
+  "description": "The page that plays an autocue bundle, and the parts of autocue.dev that use it.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build --mode site",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@atproto/oauth-client-browser": "^0.6.1",
     "@dxos/react-ui": "0.17.0",
     "@dxos/ui-theme": "0.17.0",
     "@effect/atom-react": "4.0.4",

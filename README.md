@@ -23,7 +23,7 @@ It works with any app that opens in a browser. It needs no plugin, no change to 
 - **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
 - **Several people.** Each one gets a browser, recorded side by side.
-- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Atmosphere account with one command, post the video to Bluesky, or host it yourself.
+- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it at [autocue.dev](https://autocue.dev/explore/) from your Atmosphere account, where people can like it and comment, or host it yourself.
 
 ## Install
 
@@ -90,7 +90,7 @@ npx autocue preview
 | `open`, `do`, `run`, `status`, `abort`, `stop` | Drive a session that stays open                                        |
 | `trim`, `voices`, `compose`                    | Cut pauses, add a voice-over, put videos side by side                  |
 | `pack`, `preview`                              | Make the page, and look at it                                          |
-| `login`, `publish`, `unpublish`, `logout`      | Publish it at demo.autocue.dev, from your own Atmosphere account       |
+| `login`, `publish`, `unpublish`, `logout`      | Publish it at autocue.dev, from your own Atmosphere account            |
 | `upload`                                       | Or put it in an S3-compatible bucket                                   |
 
 `autocue <command> --help` lists every flag.
@@ -104,11 +104,11 @@ The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo]
 | Path              | What is there                                                             |
 | ----------------- | ------------------------------------------------------------------------- |
 | `packages/cli`    | The CLI, written with [Effect](https://effect.website) 4 and `effect/cli` |
-| `packages/player` | The page that plays a demo, built into one HTML file                      |
-| `packages/viewer` | The Cloudflare Worker at demo.autocue.dev, which shows published demos    |
+| `packages/player` | The page that plays a demo, and the parts of autocue.dev that use it      |
+| `packages/viewer` | The Cloudflare Worker behind autocue.dev, with Explore and the demo pages |
 | `examples/todo`   | A plain web app that the tests and the docs record                        |
 | `skills/autocue`  | Instructions for coding agents, which `autocue init --skill` copies       |
-| `docs`            | The docs site, built with Starlight                                       |
+| `docs`            | The pages of autocue.dev, built with Starlight                            |
 
 ```bash
 pnpm run check
@@ -117,7 +117,7 @@ pnpm test:e2e
 
 `check` formats, lints, builds, type-checks and runs the unit tests. `test:e2e` records real videos, and takes about a minute.
 
-`pnpm run docs` serves the docs site on your computer. Each push to `main` publishes it to autocue.dev.
+`pnpm run docs` serves the docs on your computer. `pnpm run site:dev` serves all of autocue.dev, with Explore and published demos. Each push to `main` publishes it.
 
 To try a change without building, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
 

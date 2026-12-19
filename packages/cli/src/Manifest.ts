@@ -38,7 +38,7 @@ export type Captions = typeof Captions.Type;
 export const Recording = Schema.Struct({
   at: Schema.String,
   autocue: Schema.String,
-  url: Schema.String,
+  url: optional(Schema.String),
   browser: Schema.String,
   platform: Schema.String,
   viewport: Schema.String,
@@ -115,8 +115,10 @@ export const Manifest = Schema.Struct({
   format: Schema.Literal('autocue@2'),
   title: Schema.String,
   archive: optional(Schema.String),
-  /** Who published it. Only the site that shows published demos sets this. */
-  publisher: optional(Schema.String),
+  /** The handle of the account that published it, for its own page to show. Anyone can claim one here. */
+  author: optional(Schema.String),
+  /** The at:// address of the publisher's post about it, whose likes and replies are the demo's. */
+  post: optional(Schema.String),
   demos: Schema.NonEmptyArray(BundledDemo),
 });
 export type Manifest = typeof Manifest.Type;

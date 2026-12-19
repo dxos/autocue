@@ -1,21 +1,32 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Shows demos published with `autocue publish`. `.github/workflows/docs.yml` deploys it with the docs.
-  // It is a Worker of its own: static files are matched by path alone, so one with the docs would answer here with them.
-  "name": "autocue-demos",
+  // Serves autocue.dev: the built docs, Explore, and demos published with `autocue publish`.
+  // `.github/workflows/docs.yml` deploys it on each push to main, and `pnpm run site:deploy` does it by hand.
+  "name": "autocue-docs",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "rules": [{ "type": "Text", "globs": ["**/*.svg"], "fallthrough": true }],
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "demo.autocue.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "autocue.dev", "custom_domain": true }],
   "observability": { "enabled": true },
+  "assets": {
+    "directory": "../../docs/dist",
+    "binding": "ASSETS",
+    // The Worker is asked only for what is not a static file, and for these.
+    "run_worker_first": ["/demo/*", "/demo-page/*"],
+    // With a page for it here, that would answer before the Worker is asked for a demo.
+    "not_found_handling": "none",
+  },
+  // What Explore lists. It keeps its own small database, so there is none to set up.
+  "durable_objects": { "bindings": [{ "name": "EXPLORE", "class_name": "Explore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Explore"] }],
   "ratelimits": [
-    // Requests by one address. A page asks for about ten files.
-    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    // Requests by one address that reach the Worker. A page of Explore asks for about 25, and a demo for about ten.
+    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 1200, "period": 60 } },
   ],
   "vars": {
     "PLC_URL": "https://plc.directory",
+    "APPVIEW_URL": "https://public.api.bsky.app",
     // Accounts not to show, by DID. Anyone can publish, so this is how to take a demo down here.
     "BLOCKED": [],
   },

@@ -4,7 +4,7 @@ import { type Blob } from '../../cli/src/Wisp.ts';
 import { type Publisher, readBlob, unanswered } from './Atproto.ts';
 
 /** Cloudflare asks for a host of one's own here, and nothing is published under this path. */
-const CACHE = 'https://demo.autocue.dev/.cache';
+const CACHE = 'https://autocue.dev/.cache';
 
 const find = (address: string, headers?: Headers) =>
   Effect.tryPromise({

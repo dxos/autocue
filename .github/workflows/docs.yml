@@ -1,6 +1,6 @@
 name: Docs
 
-# Publishes the docs to autocue.dev, and the site that shows published demos to demo.autocue.dev.
+# Publishes autocue.dev: the docs, Explore, and the pages of published demos.
 
 on:
   push:
@@ -31,13 +31,7 @@ jobs:
       - run: npm install --global pnpm@12.21.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm run docs:build
-      - name: Deploy the docs
-        working-directory: docs
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm run deploy
-      - name: Deploy the published demos' site
+      - name: Deploy the site
         working-directory: packages/viewer
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -3,11 +3,16 @@ import Default from '@astrojs/starlight/components/SiteTitle.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const here = Astro.url.pathname.slice(base.length);
+// Explore, a published demo and the page that finishes a sign-in are not the docs.
+const { social } = Astro.locals;
 ---
 
 <Default />
 <nav aria-label="Main">
-  <a href={`${base}/start/install/`} aria-current={here === '/' ? undefined : 'true'}>
+  <a href={`${base}/explore/`} aria-current={here.startsWith('/explore') ? 'true' : undefined}>
+    Explore
+  </a>
+  <a href={`${base}/start/install/`} aria-current={here === '/' || social ? undefined : 'true'}>
     Docs
   </a>
 </nav>
