@@ -12,6 +12,8 @@ export default defineConfig({
       title: 'Autocue',
       description: 'Describe a demo of your web app, and have your coding agent record it.',
       favicon: '/icon.svg',
+      // For whatever cannot read an SVG, such as the links on a Bluesky profile.
+      head: [{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon.png' } }],
       logo: {
         dark: './src/assets/logo-dark.svg',
         light: './src/assets/logo-light.svg',
