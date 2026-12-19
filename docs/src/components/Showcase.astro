@@ -66,6 +66,8 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
 </div>
 
 <script>
+  import { playInView, useOwnTrack } from './video';
+
   for (const root of document.querySelectorAll('.showcase')) {
     const video = root.querySelector('video');
     const code = root.querySelector<HTMLElement>('.code');
@@ -101,33 +103,9 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
         void video.play().catch(() => {});
       });
     }
-    // Safari leaves our captions off, and also finds the track inside the MP4, which would double them.
-    const own = video.querySelector('track')?.track;
-    const chooseTrack = () => {
-      for (const track of video.textTracks) {
-        track.mode = track === own ? 'showing' : 'disabled';
-      }
-    };
-    video.textTracks.addEventListener('addtrack', chooseTrack);
-    video.addEventListener('loadedmetadata', chooseTrack, { once: true });
-    chooseTrack();
+    useOwnTrack(video);
     follow();
-
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      let paused = false;
-      new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting && !paused) {
-            void video.play().catch(() => {});
-          } else if (!entry.isIntersecting) {
-            // Stays stopped if the viewer had stopped it.
-            paused = video.paused && video.currentTime > 0;
-            video.pause();
-          }
-        },
-        { threshold: 0.4 },
-      ).observe(video);
-    }
+    playInView(video);
   }
 </script>
 
@@ -151,7 +129,7 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     padding: 0.6rem 1rem;
     border-bottom: 1px solid var(--sl-color-gray-5);
     color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
+    font-family: var(--__sl-font-mono);
     font-size: var(--sl-text-xs);
   }
   .code {

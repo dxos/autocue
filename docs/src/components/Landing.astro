@@ -2,18 +2,11 @@
 import { Icon, LinkButton } from '@astrojs/starlight/components';
 import type { ComponentProps } from 'astro/types';
 
-import Conversation from './Conversation.astro';
 import Install from './Install.astro';
+import Prompt from './Prompt.astro';
 import Showcase from './Showcase.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-const asks = [
-  'Start from an empty list.',
-  'Add a voice-over.',
-  'Cut it to 15 seconds.',
-  'The button has moved. Record it again.',
-];
 
 const others: Array<{ title: string; text: string; href: string }> = [
   {
@@ -43,7 +36,7 @@ const features: Array<{
   {
     icon: 'forward-slash',
     title: 'No dead air',
-    text: 'What moves is kept. What stands still is cut short, but not before a caption can be read.',
+    text: 'Pauses are cut short, but captions stay up long enough to read.',
     href: '/guides/trimming/',
   },
   {
@@ -77,8 +70,8 @@ const features: Array<{
   <header>
     <h1 id="_top">Demo videos of your web app, from a prompt</h1>
     <p>
-      Say what to show. Your coding agent writes the demo as a script, and Autocue records it in a real
-      browser, with chapters and captions.
+      Describe a demo to your coding agent. It writes a script, and Autocue records it in a real browser with
+      chapters and captions.
     </p>
     <div class="actions">
       <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
@@ -94,28 +87,12 @@ const features: Array<{
     </p>
   </section>
 
-  <section class="typical">
-    <div class="intro">
-      <h2>You ask, and your agent does the rest</h2>
-      <p>
-        There is no timeline to edit and no script to write. Describe the demo, watch it, and say what to
-        change. This is a real one.
-      </p>
-    </div>
-    <Conversation />
-    <div class="asks">
-      <p>Other things to ask for</p>
-      <ul>
-        {asks.map((ask) => (
-          <li>{ask}</li>
-        ))}
-      </ul>
-      <a href={`${base}/guides/agents/`}>How to work with an agent</a>
-    </div>
+  <section aria-label="A prompt and the video it made">
+    <Prompt />
   </section>
 
   <section>
-    <h2>What you get</h2>
+    <h2>Features</h2>
     <div class="cards">
       {features.map(({ icon, title, text, href }) => (
         <article class="card">
@@ -130,7 +107,7 @@ const features: Array<{
   </section>
 
   <section>
-    <h2>You can do it without an agent</h2>
+    <h2>Without an agent</h2>
     <div class="cards">
       {others.map(({ title, text, href }) => (
         <article class="card">
@@ -144,7 +121,7 @@ const features: Array<{
   </section>
 
   <section class="end">
-    <h2>Ask for your first demo</h2>
+    <h2>Get started</h2>
     <p>You need Node.js, ffmpeg and a coding agent that can run commands.</p>
     <div class="actions">
       <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
@@ -270,43 +247,6 @@ const features: Array<{
   .card:has(a:focus-visible) {
     outline: 2px solid var(--sl-color-accent);
     outline-offset: 2px;
-  }
-  .typical {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .intro,
-  .asks {
-    display: grid;
-    justify-items: center;
-    gap: 1rem;
-    text-align: center;
-  }
-  .intro p {
-    max-width: 38rem;
-    line-height: 1.6;
-  }
-  .asks a {
-    color: var(--sl-color-text-accent);
-    font-size: var(--sl-text-sm);
-  }
-  .asks ul {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.6rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .asks li {
-    padding: 0.45rem 0.9rem;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 999px;
-    background: var(--landing-panel);
-    color: var(--sl-color-white);
-    font-size: var(--sl-text-sm);
   }
   .end {
     padding: clamp(2rem, 6vw, 4rem) 1.5rem;

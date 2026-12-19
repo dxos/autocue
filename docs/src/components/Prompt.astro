@@ -1,0 +1,96 @@
+---
+/** A prompt and the demo an agent made from it. Each part of the prompt lights up while the video shows it. */
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const parts = [
+  { text: 'Make a demo of this todo app. ' },
+  { text: 'Add a few things to a weekend list, ', at: 0 },
+  { text: 'tick one off, ', at: 7.12 },
+  { text: "show just what's done, ", at: 8.64 },
+  { text: 'then share the list. ', at: 10.72 },
+  { text: 'Keep it under 20 seconds.' },
+];
+---
+
+<div class="showcase-prompt not-content">
+  <p class="prompt">
+    {parts.map(({ text, at }) => (at === undefined ? <span>{text}</span> : <span data-at={at}>{text}</span>))}
+  </p>
+  <video
+    controls
+    loop
+    muted
+    playsinline
+    preload="metadata"
+    width="2880"
+    height="1800"
+    poster={`${base}/weekend/poster.jpg`}
+    src={`${base}/weekend/demo.mp4`}
+  >
+    <track kind="captions" label="English" srclang="en" src={`${base}/weekend/captions.vtt`} default />
+  </video>
+  <p class="small">
+    Made by Claude Code from the prompt above. 14 seconds, one take.{' '}
+    <a href={`${base}/start/first-demo/`}>Set it up</a>
+  </p>
+</div>
+
+<script>
+  import { playInView, useOwnTrack } from './video';
+
+  for (const root of document.querySelectorAll('.showcase-prompt')) {
+    const video = root.querySelector('video');
+    if (!video) {
+      continue;
+    }
+    const parts = [...root.querySelectorAll<HTMLElement>('[data-at]')];
+    video.addEventListener('timeupdate', () => {
+      const current = parts.findLast(({ dataset }) => Number(dataset.at) <= video.currentTime + 0.05);
+      parts.forEach((part) => part.toggleAttribute('data-on', part === current));
+    });
+    useOwnTrack(video);
+    playInView(video);
+  }
+</script>
+
+<style>
+  .showcase-prompt {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .prompt {
+    max-width: min(100%, 62rem);
+    margin: 0 0 1rem;
+    color: var(--sl-color-gray-3);
+    font-size: clamp(1.6rem, 1.1rem + 2.2vw, 2.9rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  span {
+    transition: color 250ms;
+  }
+  span[data-on] {
+    color: var(--sl-color-white);
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.9rem;
+    background: #000;
+  }
+  video::cue {
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+    font-family: var(--__sl-font);
+  }
+  .small {
+    margin: 0;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  .small a {
+    color: var(--sl-color-text-accent);
+  }
+</style>
