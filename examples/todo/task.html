@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Task</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module">
+      document.querySelector('h1').textContent = new URLSearchParams(location.search).get('title');
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1></h1>
+      <p>Added today. No due date.</p>
+      <a href="./">Back to the list</a>
+    </main>
+  </body>
+</html>

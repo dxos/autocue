@@ -1,0 +1,6 @@
+{
+  "plugins": ["typescript", "import", "unicorn", "oxc"],
+  "categories": { "correctness": "error", "suspicious": "warn" },
+  "rules": { "no-shadow": "off", "no-underscore-dangle": "off", "no-unused-vars": "error" },
+  "ignorePatterns": ["**/dist/**", "**/assets/**", "docs/public/**"]
+}

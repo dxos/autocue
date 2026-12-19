@@ -1,0 +1,6 @@
+{
+  "singleQuote": true,
+  "printWidth": 110,
+  "sortImports": true,
+  "ignorePatterns": ["pnpm-lock.yaml", "LICENSE", "docs/public/demo/**"]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "autocue-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Record, trim, narrate and share demos of any web app, driven by an agent or a script.",
+  "license": "FSL-1.1-Apache-2.0",
+  "type": "module",
+  "bin": { "autocue": "./dist/bin.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist", "assets", "src", "!src/**/*.test.ts"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node scripts/build-assets.mjs && tsc -p tsconfig.build.json && chmod +x dist/bin.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e",
+    "autocue": "node src/bin.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "^4.2.1",
+    "effect": "^4.2.1",
+    "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "^4.2.1",
+    "esbuild": "^0.28.2",
+    "vitest": "^5.1.2"
+  }
+}

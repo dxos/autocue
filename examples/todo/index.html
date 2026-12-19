@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Todo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Today</h1>
+      <form>
+        <input name="title" placeholder="What needs doing?" autocomplete="off" aria-label="New task" />
+        <button>Add</button>
+      </form>
+      <nav>
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="open" aria-pressed="false">Open</button>
+        <button data-filter="done" aria-pressed="false">Done</button>
+        <span id="count"></span>
+      </nav>
+      <ul></ul>
+      <button id="share">Share list</button>
+    </main>
+    <dialog>
+      <h2>Share this list</h2>
+      <p>Anyone with the link can see it.</p>
+      <input readonly aria-label="Link" value="https://todo.example/l/4f9c" />
+      <button value="close">Done</button>
+    </dialog>
+  </body>
+</html>

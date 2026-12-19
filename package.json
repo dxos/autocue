@@ -1,0 +1,26 @@
+{
+  "name": "autocue-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "pnpm --filter @autocue/player build && pnpm --filter autocue-cli build",
+    "test": "pnpm --filter \"./packages/*\" test",
+    "test:e2e": "pnpm --filter autocue-cli test:e2e",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "docs": "pnpm --filter @autocue/docs dev",
+    "docs:build": "pnpm --filter @autocue/docs build",
+    "check": "pnpm format:check && pnpm lint && pnpm build && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2"
+  }
+}

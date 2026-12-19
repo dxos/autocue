@@ -1,0 +1,7 @@
+{
+  "name": "example-todo",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node serve.mjs" },
+  "devDependencies": { "autocue-cli": "workspace:*" }
+}
