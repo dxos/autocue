@@ -1,9 +1,11 @@
 ---
-title: Show several people
-description: Record two or more browsers side by side.
+title: Record several people
+description: Show a chat, shared editing or a hand-over, with a browser for each person.
 ---
 
-Some features only make sense with more than one person: chat, shared editing, a hand-over. Name the people in `peers`, and each gets a browser of their own, with separate cookies and storage.
+Chat, shared editing and hand-overs only make sense when you see more than one person. Name the people in `peers`, and Autocue gives each one a browser with its own cookies and storage. The browsers are recorded together and shown side by side.
+
+In this flow, Alice adds a task and Bob sees it appear:
 
 ```js
 export default {
@@ -23,13 +25,13 @@ export default {
 };
 ```
 
-`peer('Alice')` has every gesture, and that person's Playwright page as `.page`. Plain `demo` acts on the first person.
+`peer('Alice')` has every [gesture](../../reference/gestures/), and Alice's Playwright page as `.page`. Plain `demo` acts for the first person in the list.
 
-The recordings start together and are put side by side, each with a name above it. A title card goes across all of them. Each browser is 1024 by 900 unless you set `viewport`.
+Each name shows above that person's browser, and a title card goes across all of them. A browser is 1024 by 900 unless you set `viewport`.
 
 ## Open someone later
 
-Everyone's app opens before the first step. If one person joins by a link in the middle, leave them out of `boot`, and send them there yourself:
+By default, everyone's app opens before the first step. When one person joins halfway, by a link for example, list only the others in `boot`. Then send that person to the link in a step:
 
 ```js
 peers: ['Alice', 'Bob'],
@@ -38,7 +40,9 @@ boot: ['Alice'],
 await peer('Bob').goto({ url: link });
 ```
 
-## From the shell
+## Do it from the shell
+
+A [session](../sessions/) can have several people too. Say who acts with `peer`:
 
 ```bash
 autocue open --peers Alice,Bob
@@ -47,7 +51,7 @@ autocue do click text=Share peer=Alice
 
 ## Compare before and after
 
-To put two videos you already have next to each other, use `compose`:
+`compose` puts videos you already have next to each other. Use it to show what a change did:
 
 ```bash
 autocue compose before.webm after.webm --to both.webm --labels Before,After

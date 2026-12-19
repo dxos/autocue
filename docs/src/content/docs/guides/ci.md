@@ -1,9 +1,11 @@
 ---
 title: Record in CI
-description: Record demos on each change, with GitHub Actions as the example.
+description: Record a demo on each change, with GitHub Actions as the example.
 ---
 
-A recording needs no screen, so it runs on a build server. This GitHub Actions job records a flow and keeps the page with the run:
+You can record a demo on a build server, as a recording needs no screen. The demo then stays up to date with your app, and a reviewer can watch what a pull request does.
+
+This GitHub Actions job records a flow on each pull request, and keeps the page with the run:
 
 ```yaml
 name: Demo
@@ -30,15 +32,15 @@ jobs:
           include-hidden-files: true
 ```
 
-Set `serve` in the config, so that Autocue starts your app. `if: always()` keeps the screenshots and logs when a step fails.
+`if: always()` keeps the screenshots and logs when a step fails. If you do not want a voice, leave out `espeak-ng` and `--voice-over`.
 
-Leave out `espeak-ng` and `--voice-over` if you do not want a voice.
+The job does not start your app. Set [`serve`](../your-app/#start-the-app) in the config, and Autocue starts it.
 
 ## Catch a broken demo
 
-`autocue record` exits with code 1 when a step fails, so a job like this one also tells you when a change breaks the demo. It is not a replacement for tests: it checks only what the steps wait for.
+`autocue record` exits with code 1 when a step fails, so this job also tells you when a change breaks the demo. It does not replace your tests, because it only checks what the steps wait for.
 
 ## Make it look the same everywhere
 
 - Install the fonts your app uses. A server has few.
-- A small machine may drop frames. Set `scale: 1` in the config to give it less to do.
+- If frames drop on a small machine, set `scale: 1` in the config to give it less to do.

@@ -3,9 +3,11 @@ title: Flow
 description: Every field of a flow and its steps.
 ---
 
-A flow file has one default export, an object with these fields. Only `steps` is required. [Write a flow](../../guides/flows/) explains how to use them.
+A flow is the script of a demo. Its file has one default export, an object with the fields on this page. [Write a flow](../../guides/flows/) explains how to use them.
 
 ## Flow
+
+Only `steps` is required.
 
 | Field         | What it does                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------- |
@@ -17,6 +19,8 @@ A flow file has one default export, an object with these fields. Only `steps` is
 | `peers`       | Names of two or more people, each recorded in a browser of their own                     |
 | `boot`        | The people whose app opens before the first step. Everyone by default                    |
 | `steps`       | The steps, in order                                                                      |
+
+`autocue record` uses `url` and `boot`, and so does `autocue run --restart`. A plain `autocue run` plays the flow on the page that is already open.
 
 ## Step
 
@@ -42,6 +46,8 @@ A flow file has one default export, an object with these fields. Only `steps` is
 
 ## Types
 
+A flow needs no import. For type checking, wrap it in `defineFlow`:
+
 ```ts
 import { defineFlow } from '@dxos/autocue';
 
@@ -50,4 +56,4 @@ export default defineFlow({
 });
 ```
 
-`@dxos/autocue` also exports the types `Flow`, `Step`, `StepContext`, `Demo` and `Peer`.
+The package also exports the types `Flow`, `Step`, `StepContext`, `Demo` and `Peer`.

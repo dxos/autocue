@@ -3,44 +3,58 @@ title: Add a voice-over
 description: Have each step spoken aloud, by your computer or by HeyGen.
 ---
 
+A voice-over speaks each step of the demo as its chapter starts. Add one when you record:
+
 ```bash
 autocue record demo.flow.mjs --voice-over
 ```
 
-Each step's `narration` is spoken as its chapter starts. Without one, the step's name is spoken. When the words take longer than the step, the video holds still until they end, so nothing is cut off. Where the voice speaks, the [captions](../captions/) show its words.
+The voice reads the step's `narration`, or its name if it has none. When the words take longer than the step, the picture holds until the voice is done, so nothing is cut off. The [captions](../captions/) show the spoken words in place of the step's own.
 
-To hear a change without recording again, run `autocue trim --voice-over` on the same take.
+To add or change the voice later, make the video again from the same recording:
 
-## Your computer's voice
+```bash
+autocue trim --voice-over
+```
 
-This is the default. It uses `say` on macOS, and `espeak-ng` on Linux (`sudo apt install espeak-ng`). It works offline. Before you publish a video, check that your system's terms allow its voice to be used that way.
+If you change a step's `narration`, record again. The words are saved with the recording.
+
+## Use your computer's voice
+
+This is the default, and it works offline. It uses `say` on macOS and `espeak-ng` on Linux, which you install with `sudo apt install espeak-ng`.
+
+List the voices you have, then pick one:
 
 ```bash
 autocue voices
 autocue trim --voice-over --voice Samantha --voice-speed 1.1
 ```
 
-## A HeyGen voice
+Before you publish a video, check that your system's terms let you use its voice that way.
 
-[HeyGen](https://www.heygen.com) sounds closer to a person. Set `HEYGEN_API_KEY`, then choose a voice:
+## Use a HeyGen voice
+
+[HeyGen](https://www.heygen.com) is an online service whose voices sound closer to a person. Set `HEYGEN_API_KEY`, then choose a voice:
 
 ```bash
 autocue voices --provider heygen
 autocue trim --voice-over --provider heygen --voice "Voice name"
 ```
 
-This sends your narration to HeyGen, and uses credits on your account. Nothing else is sent.
+This sends your narration to HeyGen and uses credits on your account. Nothing else is sent.
 
 ## Keep the choice
 
-Set it in the config, so that every demo sounds the same:
+To make every demo sound the same, set the voice in the config:
 
 ```ts
 voice: { provider: 'system', name: 'Samantha', speed: 1.1 },
 ```
 
+You still pass `--voice-over` to have the demo spoken. Voices differ between systems, so a name from your Mac does not work on a Linux build server.
+
 ## Write for the ear
 
-- Say what the viewer gains, not what the cursor does. They can see the cursor.
+- Say what the viewer gains. They can already see what the cursor does.
 - Keep to one or two short sentences for each step.
-- Use `narration: false` for a step that should speak for itself.
+- Set `narration: false` on a step that needs no words.

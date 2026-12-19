@@ -1,36 +1,49 @@
 ---
 title: How it works
-description: What happens between a flow and a video.
+description: What happens between the script of a demo and the video you share.
 ---
+
+Autocue plays a script in a real browser, records it, and cuts the recording down to a short video. You can run each of those parts on its own, so it helps to know where one ends and the next begins.
+
+When you record your own screen, one slip means starting over. When the app changes, you record it all again. With Autocue, the demo is a file. You fix the line that is wrong, or run the same file against the new version of your app.
+
+## The four parts
+
+1. **The flow** is the script. It is a JavaScript or TypeScript file with a list of steps, and your agent usually writes it. Each step becomes a chapter of the video.
+2. **The recording** is everything the browser showed while the flow ran, waits included.
+3. **The video** is the recording with the pauses cut, and with chapters and captions.
+4. **The page** plays the video, and shows what it was made from.
+
+`autocue record` plays the flow, and makes the recording and the video in one go. `autocue pack` makes the page. The flow, the recording and the video together are one **take**. A take has its own folder, `.autocue` unless you name another.
+
+The recording stays on disk when the video is made. To change the length, the captions or the voice, you make the video again from the same recording with `autocue trim`. You only record again when the app or the flow changes, and the last take is then kept in `previous`.
 
 ## Recording
 
-Autocue opens Chromium through [Playwright](https://playwright.dev), and asks it for a picture each time the page changes. It keeps the time of each one. A page that stands still sends nothing, so a long wait costs little.
+Autocue opens Chromium through [Playwright](https://playwright.dev), and asks it for a picture each time the page changes. A page that stands still sends nothing, so a long wait costs little. When the recording stops, ffmpeg joins the pictures into a video, and each one lasts until the next one came.
 
-The cursor and title are drawn in the page, in a shadow root that your styles cannot reach. It sits in the browser's top layer, above dialogs, and lets clicks through. Autocue adds it to each page before your own scripts run, so it survives navigation.
-
-When the recording stops, ffmpeg puts the pictures into a video, each lasting until the next one came. Autocue writes the timeline beside it.
-
-## Sessions
-
-`autocue open` leaves a process running with the browser in it. It listens on a random port, on your own computer only. The other commands find the port and a token in `session.json`, and send their request. `autocue record` does the same work in one process, without the port.
+You see a cursor in the video because Autocue draws one in the page. It draws the title card there too. Both are in a layer that your app's styles cannot reach. The layer sits above dialogs and lets clicks through, and it is still there after the page navigates.
 
 ## Trimming
 
-Autocue reads the video as small grey pictures and compares them, to tell motion from stillness. From that it plans which frames to keep:
+To find the pauses, Autocue compares the pictures in the recording and marks where they change. Then it decides what to keep:
 
-1. Keep all that moves, except in stretches you sped up.
-2. Cut still stretches to the limit, but leave each caption long enough to read.
-3. If a voice-over runs past its chapter, hold a frame until it ends.
+1. Everything that moves stays, at normal speed unless you sped it up.
+2. A still stretch is cut short, but never so short that its caption cannot be read.
+3. If a voice-over runs past the end of its chapter, the picture holds until the voice is done.
 
-Each chapter and caption is then moved to where its frame landed. ffmpeg encodes the result once, from the recording.
+Chapters and captions move with the pictures they belong to. [Trim the pauses](../trimming/) covers the settings.
 
-Captions are never in the recording. Autocue writes them as WebVTT, and puts the same track in the MP4. With `--burn-captions`, Chromium draws each one as a picture, and ffmpeg lays them over a copy.
+## Captions
+
+Captions are never part of the recording. They are a separate track, so a viewer can turn them off, and you can restyle them without recording again. For places that cannot show a track, Autocue makes [a second copy with the captions drawn in](../captions/#draw-them-into-the-video).
+
+## Sessions
+
+A **session** is a browser that stays open between commands. Your agent uses one to try things in your app before it writes the flow. `autocue open` starts it in the background, and commands such as `autocue do click` send it one action at a time.
+
+Only programs on your own computer can reach a session, and they need a token that `autocue open` saves in the take's folder. [Drive a session from the shell](../sessions/) shows how to use one yourself.
 
 ## The page
 
-`pack` copies the files and puts their description into one HTML file, which has its own styles and script inside. It is built with React and [DXOS React UI](https://www.npmjs.com/package/@dxos/react-ui), but your project does not install either. It loads nothing from any other site, so it works offline and from a disk.
-
-## The code
-
-The CLI is written in TypeScript with [Effect](https://effect.website) 4. Commands are defined with `effect/cli`. Anything that must be cleaned up, such as the browser, your dev server or a temporary file, belongs to a scope, so it is released when a command ends, fails or is interrupted.
+`autocue pack` puts the video, the captions and everything the page shows into one folder. The page loads nothing from any other site, so it works offline and straight from your disk. [The demo page](../sharing/) says what is on it and where you can put it.

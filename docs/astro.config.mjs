@@ -4,7 +4,6 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://autocue.dev',
-  redirects: { '/guides/by-hand': '/guides/sessions/' },
   integrations: [
     // Neither is for finding: one waits for the server to fill it, and the other ends a sign-in.
     sitemap({ filter: (page) => !/\/(demo-page|signed-in)\/$/.test(page) }),
@@ -34,18 +33,20 @@ export default defineConfig({
         {
           label: 'Guides',
           items: [
+            'guides/how-it-works',
             'guides/your-app',
+            'guides/flows',
             'guides/trimming',
             'guides/captions',
             'guides/voice-over',
             'guides/side-by-side',
             'guides/sharing',
             'guides/ci',
-            'guides/troubleshooting',
             {
-              label: 'Drive it manually',
-              items: ['guides/without-an-agent', 'guides/flows', 'guides/sessions', 'guides/record-yourself'],
+              label: 'Without an agent',
+              items: ['guides/without-an-agent', 'guides/sessions', 'guides/record-yourself'],
             },
+            'guides/troubleshooting',
           ],
         },
         {
@@ -56,7 +57,6 @@ export default defineConfig({
             'reference/flow',
             'reference/gestures',
             'reference/files',
-            'reference/how-it-works',
           ],
         },
       ],

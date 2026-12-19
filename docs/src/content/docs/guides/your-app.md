@@ -1,9 +1,11 @@
 ---
 title: Set it up for your app
-description: Start the app, know when it is ready, and sign in.
+description: Tell Autocue how to start your app, when it is ready, and how to sign in.
 ---
 
-Autocue opens your app in a browser and uses it as a person would, so the app's code does not have to change. All it needs is the address. A config file can tell it more. It looks for `autocue.config.ts`, `.mts`, `.mjs`, `.js` or `.json` in the current directory and the ones above it, up to the root of the repository.
+Autocue opens your app in a browser and uses it as a person would, so your app's code does not have to change. All it needs is an address. If your app has to be started, loads slowly or needs a sign-in, a config file tells Autocue what to do.
+
+`autocue init` writes a small one for you, with the address. This longer one also starts the app, waits for its heading, and names it on the demo's page:
 
 ```ts
 // autocue.config.ts
@@ -17,17 +19,17 @@ export default defineConfig({
 });
 ```
 
-`defineConfig` only adds types. A plain object works too.
+`defineConfig` only adds types, so a plain object works too. The file can be `autocue.config.ts`, `.mts`, `.mjs`, `.js` or `.json`. Autocue looks for it in the current directory and the ones above it, up to the root of the repository.
 
 ## Start the app
 
-With `serve`, Autocue starts your app when `url` does not answer, and stops it after the recording. When the app is already running, Autocue uses it and leaves it alone.
+`serve` is the command that starts your app. Autocue runs it when nothing answers at `url`, and stops it after the recording. If your app is already running, Autocue uses it and leaves it alone.
 
-What the command prints goes to `serve.log` in the output directory.
+What the command prints goes to `serve.log` in the output directory. Look there first when the app does not start.
 
 ## Know when it is ready
 
-By default, the app is ready when the page has loaded and stopped changing. That is enough for most apps. If yours loads data after that, name a selector that appears only when it is usable:
+By default, your app counts as ready when the page has loaded and stopped changing, or 5 seconds after it loads if it never stops. That is enough for most apps. If yours loads data after that, name an element that only shows once the app is usable:
 
 ```ts
 ready: '[data-testid=dashboard]',
@@ -35,13 +37,13 @@ ready: '[data-testid=dashboard]',
 
 The element must be visible. An empty list has no height, so it does not count.
 
-The recording opens after this point, so viewers do not watch your app load. Pass `--keep-boot` when loading is what you want to show.
+The recording opens after this point, so viewers do not watch your app load. Use `--keep-boot` when loading is what you want to show. It only works in a flow with no setup steps, as the video starts after those.
 
 ## Sign in
 
-There are three ways, and none puts a password in a flow.
+Each recording starts in an empty browser, so your app sees a visitor who is signed out. There are three ways to sign in, and none of them puts a password in a flow.
 
-**Keep a browser profile.** Sign in once by hand, then reuse the profile:
+**Keep a browser profile.** Use this when a person has to sign in. Sign in once in a window, then use the same profile for each recording:
 
 ```bash
 autocue open --manual --profile .autocue-profile
@@ -51,38 +53,41 @@ autocue record demo.flow.mjs --profile .autocue-profile
 
 Keep the profile out of git, as it holds your session.
 
-**Use a Playwright storage state.** If your tests already save one, point to it:
+**Use a Playwright storage state.** Use this when your Playwright tests already save one:
 
 ```ts
 browser: { storageState: 'playwright/.auth/user.json' },
 ```
 
-**Do it in a setup step.** This suits an app with a test login. A step with `setup: true` runs off camera, and it can read the environment:
+**Sign in in a setup step.** Use this when your app has a login for tests. A step with `setup: true` runs off camera, and it can read the token from the environment:
 
 ```js
 {
   name: 'Sign in',
   setup: true,
   run: async ({ page }) => {
-    await page.request.post('/api/test-login', { data: { token: process.env.TEST_LOGIN_TOKEN } });
+    const login = new URL('/api/test-login', page.url()).href;
+    await page.request.post(login, { data: { token: process.env.TEST_LOGIN_TOKEN } });
     await page.reload();
   },
 },
 ```
 
-## Hide what should not be in frame
+## Hide what should not be in the video
 
-`css` is added to the recorded page only:
+A chat bubble or a cookie banner can sit on top of what you want to show. `css` adds styles to the page while it is recorded, and nowhere else:
 
 ```ts
 css: '.chat-widget, .cookie-banner { display: none; }',
 ```
 
-Autocue draws its cursor and titles in a layer of their own, so your styles do not change them and theirs do not change your app. They work under a strict content security policy, and stay above dialogs.
+These styles do not reach Autocue's own cursor and titles. They also do not apply when you [record your own screen](../record-yourself/).
+
+Autocue asks your app for reduced motion while it records. An animation that your app turns off for people who prefer that does not show in the video.
 
 ## Say what was recorded
 
-`app`, `services` and `inspect` add facts to the demo's page, so that a viewer knows what they are looking at:
+Someone who watches the demo later may want to know which version they are looking at. `app`, `services` and `inspect` add that to the demo's page:
 
 ```ts
 app: { name: 'My app', version: '2.4.0', environment: 'staging' },
@@ -92,4 +97,6 @@ inspect: async ({ page }) => ({
 }),
 ```
 
-[Every setting](../../reference/config/) is in the reference.
+`inspect` runs when the recording stops, so it can read facts from the app itself. If it fails, Autocue warns you, and the page leaves those facts out.
+
+See [Configuration](../../reference/config/) for every setting.

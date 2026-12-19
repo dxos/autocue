@@ -1,24 +1,28 @@
 ---
 title: Make a demo without an agent
-description: Write and record a demo without an agent, in five steps.
+description: Write a flow yourself and record it, in five steps.
 ---
 
-An agent can [write the script for you](../../start/first-demo/). Writing one yourself is a good way to see how it works, and how to change what an agent wrote. [Install Autocue](../../start/install/) first.
+An agent can [make the whole demo for you](../../start/first-demo/). In this guide, we do it manually: write a small script, record it and make the page. You also learn enough to change what an agent wrote.
+
+[Install Autocue](../../start/install/) first.
 
 ## 1. Start your app
 
-Use whatever you use now, such as `npm run dev`. Note the address it prints.
+Start it the way you always do, such as `npm run dev`. Note the address it prints.
 
 ## 2. Write a config and a flow
+
+Run these in your project, with your app's address:
 
 ```bash
 autocue init http://localhost:3000
 autocue doctor
 ```
 
-`init` writes two files. `autocue.config.mjs` says where your app is. `demo.flow.mjs` is the script of the demo, called a flow. `doctor` then checks that the app answers.
+`init` writes two files. `autocue.config.mjs` says where your app is. `demo.flow.mjs` is the script of the demo, called a **flow**. `doctor` then checks that your app answers.
 
-Add `.autocue/` to your `.gitignore`, as recordings go there.
+Recordings go in `.autocue/`, so add that to your `.gitignore`.
 
 ## 3. Change the flow
 
@@ -41,7 +45,9 @@ export default {
 };
 ```
 
-Each step becomes a chapter, and its name is the caption. `demo` has the gestures: click, type, scroll and [the others](../../reference/gestures/). The last line waits for the result, so the step cannot end before the viewer has seen it.
+`demo` has the gestures: click, type, scroll and [the others](../../reference/gestures/). Each step becomes a chapter, and its name is the caption.
+
+The `waitFor` line matters most. It holds the step until the new task shows, so the viewer sees the result.
 
 ## 4. Record it
 
@@ -63,10 +69,10 @@ autocue pack --allow-dirty
 autocue preview
 ```
 
-The page has the video, its chapters, the script, and what it was recorded from. `--allow-dirty` is for drafts. Without it, `pack` asks you to commit the flow first, so that anyone who sees the demo can record it again.
+The page has the video, its chapters, the script, and what it was recorded from. `--allow-dirty` is for drafts. Without it, `pack` asks you to commit the flow first, so that others can record the same demo.
 
 ## Next
 
-- [Set it up for your app](../your-app/), with a dev server, sign-in and a ready signal.
-- [Write better flows](../flows/).
-- [Publish it](../../start/publish/#publish-it-without-an-agent).
+- [Write a flow](../flows/) covers setup steps, captions and flows that work every time.
+- [Set it up for your app](../your-app/) covers dev servers and sign-in.
+- [Publish your demo](../../start/publish/#publish-it-without-an-agent) puts it on autocue.dev.

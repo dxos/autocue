@@ -1,34 +1,44 @@
 ---
 title: Trim the pauses
-description: How Autocue shortens a recording, and how to aim for a length.
+description: How Autocue shortens a recording, and how to get the length you want.
 ---
 
-Apps load and scripts wait, so a raw recording has long stretches where nothing happens. `autocue record` trims them for you. After a session, run it yourself:
+Trimming cuts the parts of a recording where nothing happens. Pages load and scripts wait, so a minute of recording may have ten seconds worth watching.
+
+`autocue record` trims for you. To trim the same recording again with other settings, use:
 
 ```bash
 autocue trim
 ```
 
-It writes `demo.mp4`, with chapters, and leaves the recording as it was. You can trim the same take again with other settings.
+It writes `demo.mp4` and leaves the recording as it was.
 
 ## What it keeps
 
-Autocue looks for the frames in which the page changes. Those are kept at normal speed. A still stretch is cut down to 1.5 seconds, or as long as it takes to read the caption on screen. A step that ends sooner than that holds its last frame, so a caption never flashes past. To hold a result for longer, set the step's [`pace`](../../reference/flow/).
+- If the page is changing, the picture stays, at normal speed.
+- If the page is still, the pause is cut to 1.5 seconds, or to as long as it takes to read the caption.
+- If a step ends sooner than its caption can be read, its last picture holds.
+
+To allow shorter or longer pauses everywhere, set the limit in seconds:
 
 ```bash
 autocue trim --max-static 0.8
 ```
 
+To hold one step's result for longer, set that step's [`pace`](../../reference/flow/) in the flow.
+
 ## Aim for a length
+
+`--duration` takes the most seconds you want, or a range:
 
 ```bash
 autocue trim --duration 60
 autocue trim --duration 45-60
 ```
 
-The first asks for at most a minute, and the second for a range. Autocue reaches it only by changing how long still stretches last. Motion is never sped up behind your back, so a demo with too much motion stays longer, and one with few pauses may stay shorter. Autocue says so.
+Autocue gets there by making the pauses shorter or longer. It never speeds up what moves. A demo with a lot of motion may stay longer than you asked, and one with few pauses may stay shorter. Autocue tells you when that happens.
 
-To see where the time goes, without writing a video:
+To see how long each chapter is without making a video, use:
 
 ```bash
 autocue trim --report
@@ -36,7 +46,7 @@ autocue trim --report
 
 ## Speed something up
 
-For a long import or a build, speed it up yourself. A badge tells the viewer:
+An import or a build can take a minute and has to be seen. Speed up that part in the flow, and a badge tells the viewer:
 
 ```js
 await demo.speed({ factor: 8 });
@@ -44,6 +54,10 @@ await demo.waitFor({ text: 'Import finished', timeout: 120_000 });
 await demo.speed({ factor: 1 });
 ```
 
+A factor of `1` goes back to normal.
+
 ## Choose the files
 
-`--webm` writes a WebM beside the MP4. `--width 1280` scales the video down, for a smaller file. By default a recording has two pixels for each one in the page, so that text stays sharp. Change that with `scale` in the [config](../../reference/config/).
+`--webm` writes a WebM beside the MP4. `--width 1280` makes the video smaller, and so its file.
+
+By default, a recording has two pixels for each one in the page, so that text stays sharp. To change that, set `scale` in the [config](../../reference/config/).

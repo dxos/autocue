@@ -3,25 +3,31 @@ title: Install
 description: What Autocue needs, and how to install it.
 ---
 
+Autocue is a command line tool that records demos of web apps. It runs on your computer, in the project of the app you want to show.
+
 ## What you need
 
-- [Node.js](https://nodejs.org) 22.18 or later, which runs TypeScript flows without a build.
-- [ffmpeg](https://ffmpeg.org), which makes the video. Use `brew install ffmpeg` on macOS, or `sudo apt install ffmpeg` on Debian and Ubuntu.
+- [Node.js](https://nodejs.org) 22.18 or later. It runs flows written in TypeScript without a build.
+- [ffmpeg](https://ffmpeg.org), which makes the video. Install it with `brew install ffmpeg` on macOS, or `sudo apt install ffmpeg` on Debian and Ubuntu.
 
 Autocue is tested on macOS and meant to work on Linux. Windows is untested.
 
 ## Add it to your project
 
-Install the package, then the browser it drives:
+Install the package, then the browser it records with:
 
 ```bash
 npm install --save-dev @dxos/autocue
 npx playwright install chromium
 ```
 
-pnpm, Yarn and Bun work too. The rest of these docs write `autocue` for short. In a project, that is `npx autocue`.
+pnpm, Yarn and Bun work too.
+
+These docs write `autocue` for short. In your project, type `npx autocue`.
 
 ## Check it
+
+`doctor` checks that everything Autocue needs is there:
 
 ```bash
 autocue doctor

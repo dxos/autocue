@@ -115,11 +115,11 @@ pnpm run check
 pnpm test:e2e
 ```
 
-`check` formats, lints, builds, type-checks and runs the unit tests. `test:e2e` records real videos, and takes about a minute.
+`check` checks the format, lints, builds, type-checks and runs the unit tests. `test:e2e` records real videos, and takes about a minute.
 
 `pnpm run docs` serves the docs on your computer. `pnpm run site:dev` serves all of autocue.dev, with Explore and published demos. Each push to `main` publishes it.
 
-To try a change without building, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
+To try a change to the CLI without building it again, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
 
 ### Release
 

@@ -5,7 +5,7 @@ description: What Autocue writes, and what each file holds.
 
 ## The output directory
 
-Autocue writes to `.autocue`, or to `--out`. Keep it out of git.
+Each recording and what is made from it goes in one folder, `.autocue` unless you pass `--out`. Keep it out of git.
 
 | File                                  | Written by       | What it holds                                                   |
 | ------------------------------------- | ---------------- | --------------------------------------------------------------- |
@@ -21,11 +21,13 @@ Autocue writes to `.autocue`, or to `--out`. Keep it out of git.
 | `app.log`, `serve.log`, `session.log` |                  | What the page, your dev server and the session printed          |
 | `session.json`                        | `open`           | The address and token of the open session. Only you can read it |
 
-With several people there is also a recording of each, such as `alice.webm`.
+In a demo with several people, there is also a recording of each, such as `alice.webm`.
 
-A new recording replaces the last one in the same directory. To keep both, use another `--out`.
+`record` and `open` start a new take, and move the last one to `previous/` if it has a video. A take that failed has none, so it never replaces the one in `previous/`. To keep more than two, use another `--out`.
 
 ## demo.json
+
+`demo.json` describes the trimmed video, for a program or a page of your own:
 
 ```json
 {
@@ -45,14 +47,15 @@ A new recording replaces the last one in the same directory. To keep both, use a
   ],
   "seconds": 11.76,
   "width": 2880,
-  "height": 1800,
-  "voice": true
+  "height": 1800
 }
 ```
 
-With `--burn-captions`, `captions.burned` names the copy.
+With `--burn-captions`, `captions.burned` names the copy. With a voice-over, `voice` is `true`.
 
 ## A bundle
+
+A bundle is the folder that `autocue pack` makes. [The demo page](../../guides/sharing/) explains how to use it. This one has a single demo:
 
 ```text
 bundle/
