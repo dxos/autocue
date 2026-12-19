@@ -5,6 +5,8 @@ description: Put your demo on autocue.dev, where people can watch it, like it an
 
 Publishing gives your demo a page of its own on autocue.dev, with its chapters and captions. It also posts the video to [Bluesky](https://bsky.app) and lists the demo on [Explore](/explore/), where people can like it and comment.
 
+Publishing is optional. Without it, the video and its page stay [on your computer](../../guides/sharing/#keep-it-on-your-computer), and you can watch them there offline.
+
 You publish from your own [Atmosphere account](https://atmosphereaccount.com). If you have a Bluesky account, you already have one. If you would rather not, [host the page yourself](../../guides/sharing/#host-it-yourself).
 
 ## 1. Ask your agent

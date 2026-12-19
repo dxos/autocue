@@ -5,6 +5,8 @@ description: What Autocue needs, and how to install it.
 
 Autocue is a command line tool that records demos of web apps. It runs on your computer, in the project of the app you want to show.
 
+You don't need an account. Your recordings and the pages you make from them stay on your computer unless you choose to [publish](../publish/) or [upload](../../guides/sharing/#upload-it-to-your-own-bucket) them.
+
 ## What you need
 
 - [Node.js](https://nodejs.org) 22.18 or later. It runs flows written in TypeScript without a build.

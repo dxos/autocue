@@ -3,7 +3,7 @@ title: The demo page
 description: What is on the page, and how to host it yourself or put several demos on it.
 ---
 
-The demo page plays your video, with its chapters and the script beside it. It is a folder of plain files, called a **bundle**, so you can open it from your disk, publish it or host it anywhere.
+The demo page plays your video, with its chapters and the script beside it. It is a folder of plain files, called a **bundle**, so you can keep it on your computer, publish it or host it anywhere.
 
 Make it from your last recording, then look at it:
 
@@ -43,6 +43,12 @@ autocue --out takes/plan record plan.flow.mjs
 autocue --out takes/share record share.flow.mjs
 autocue pack takes/plan takes/share --to site --title "Todo demos"
 ```
+
+## Keep it on your computer
+
+You don't have to put the page online. `record`, `pack` and `preview` need no account, and they send nothing to autocue.dev. Open `index.html` in the bundle to watch the demo, even when you are offline.
+
+To give it to one person, send them the folder, or pack with `--zip` and send the zip inside it.
 
 ## Publish it on autocue.dev
 

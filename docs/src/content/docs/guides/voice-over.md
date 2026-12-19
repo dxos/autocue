@@ -41,7 +41,7 @@ autocue voices --provider heygen
 autocue trim --voice-over --provider heygen --voice "Voice name"
 ```
 
-This sends your narration to HeyGen and uses credits on your account. Nothing else is sent.
+This sends your narration to HeyGen and uses credits on your account. Nothing else is sent, and the video stays on your computer.
 
 ## Keep the choice
 
