@@ -1,4 +1,4 @@
-import { defineFlow } from 'autocue-cli';
+import { defineFlow } from '@dxos/autocue';
 
 export default defineFlow({
   title: 'Plan your day',
@@ -26,6 +26,7 @@ export default defineFlow({
     },
     {
       name: 'Finish a task',
+      subtitle: 'Then see only what is done',
       run: async ({ demo, page }) => {
         await demo.click({ selector: 'li input' });
         await demo.click({ selector: '[data-filter=done]' });
@@ -34,6 +35,7 @@ export default defineFlow({
     },
     {
       name: 'Share the list',
+      subtitle: 'Anyone with the link can open it',
       narration: 'When the plan is ready, share the list with a link.',
       run: async ({ demo }) => {
         await demo.click({ selector: '#share' });

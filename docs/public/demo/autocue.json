@@ -16,28 +16,53 @@
         }
       ],
       "poster": "plan-your-day/poster.jpg",
-      "captions": "plan-your-day/captions.vtt",
+      "captions": {
+        "file": "plan-your-day/captions.vtt",
+        "position": "bottom",
+        "background": 0.6,
+        "colors": "white-on-black",
+        "cues": [
+          {
+            "start": 2.52,
+            "end": 4.84,
+            "text": "Add a task",
+            "subtitle": "Type it and press Enter"
+          },
+          {
+            "start": 4.84,
+            "end": 7.16,
+            "text": "Finish a task",
+            "subtitle": "Then see only what is done"
+          },
+          {
+            "start": 7.16,
+            "end": 9.56,
+            "text": "Share the list",
+            "subtitle": "Anyone with the link can open it"
+          }
+        ]
+      },
       "chapters": [
         {
           "at": 0,
           "title": "Add a task"
         },
         {
-          "at": 5.2,
+          "at": 4.84,
           "title": "Finish a task"
         },
         {
-          "at": 7.52,
+          "at": 7.16,
           "title": "Share the list"
         }
       ],
       "recording": {
-        "at": "2026-12-19T04:44:55.257Z",
+        "at": "2026-12-19T13:41:32.379Z",
         "autocue": "0.1.0",
         "url": "http://127.0.0.1:4321/",
         "browser": "Chromium 153.0.8010.12",
         "platform": "darwin arm64",
-        "viewport": "1440x900 @2x",
+        "viewport": "960x600 @2x",
         "theme": "light",
         "app": {
           "name": "Todo",
@@ -50,15 +75,15 @@
           "open tasks": "1 open"
         },
         "branch": "main",
-        "commit": "f6a9716de48bea6a75a9592bcc526559a1ee98e1",
+        "commit": "5df89887a6b9d2a88e1e6fe823c56ea4ae7cbd4c",
         "directory": "examples/todo"
       },
       "script": {
         "path": "examples/todo/plan.flow.ts",
         "file": "plan-your-day/plan.flow.ts",
-        "source": "import { defineFlow } from 'autocue-cli';\n\nexport default defineFlow({\n  title: 'Plan your day',\n  description: 'Add tasks, finish one, and share the list.',\n  spec: 'examples/todo/SPEC.md#Planning',\n  steps: [\n    {\n      name: 'Start with one task',\n      setup: true,\n      run: async ({ demo }) => {\n        await demo.fill({ selector: '[name=title]', value: 'Water the plants' });\n        await demo.press({ key: 'Enter' });\n      },\n    },\n    {\n      name: 'Add a task',\n      subtitle: 'Type it and press Enter',\n      narration: 'Adding a task takes one line. Type it, and press Enter.',\n      done: ({ page }) => page.getByText('Book the train').isVisible(),\n      run: async ({ demo }) => {\n        await demo.type({ selector: '[name=title]', value: 'Book the train' });\n        await demo.press({ key: 'Enter' });\n        await demo.waitFor({ text: 'Book the train' });\n      },\n    },\n    {\n      name: 'Finish a task',\n      run: async ({ demo, page }) => {\n        await demo.click({ selector: 'li input' });\n        await demo.click({ selector: '[data-filter=done]' });\n        await page.locator('li').first().waitFor();\n      },\n    },\n    {\n      name: 'Share the list',\n      narration: 'When the plan is ready, share the list with a link.',\n      run: async ({ demo }) => {\n        await demo.click({ selector: '#share' });\n        await demo.waitFor({ selector: 'dialog[open]' });\n        await demo.sleep({ ms: 600 });\n        await demo.click({ selector: 'dialog button' });\n      },\n    },\n  ],\n});\n"
+        "source": "import { defineFlow } from '@dxos/autocue';\n\nexport default defineFlow({\n  title: 'Plan your day',\n  description: 'Add tasks, finish one, and share the list.',\n  spec: 'examples/todo/SPEC.md#Planning',\n  steps: [\n    {\n      name: 'Start with one task',\n      setup: true,\n      run: async ({ demo }) => {\n        await demo.fill({ selector: '[name=title]', value: 'Water the plants' });\n        await demo.press({ key: 'Enter' });\n      },\n    },\n    {\n      name: 'Add a task',\n      subtitle: 'Type it and press Enter',\n      narration: 'Adding a task takes one line. Type it, and press Enter.',\n      done: ({ page }) => page.getByText('Book the train').isVisible(),\n      run: async ({ demo }) => {\n        await demo.type({ selector: '[name=title]', value: 'Book the train' });\n        await demo.press({ key: 'Enter' });\n        await demo.waitFor({ text: 'Book the train' });\n      },\n    },\n    {\n      name: 'Finish a task',\n      subtitle: 'Then see only what is done',\n      run: async ({ demo, page }) => {\n        await demo.click({ selector: 'li input' });\n        await demo.click({ selector: '[data-filter=done]' });\n        await page.locator('li').first().waitFor();\n      },\n    },\n    {\n      name: 'Share the list',\n      subtitle: 'Anyone with the link can open it',\n      narration: 'When the plan is ready, share the list with a link.',\n      run: async ({ demo }) => {\n        await demo.click({ selector: '#share' });\n        await demo.waitFor({ selector: 'dialog[open]' });\n        await demo.sleep({ ms: 600 });\n        await demo.click({ selector: 'dialog button' });\n      },\n    },\n  ],\n});\n"
       },
-      "prompt": "Check out commit f6a9716de48bea6a75a9592bcc526559a1ee98e1 (branch main).\n\nRecord the autocue demo \"Plan your day\" again.\n\n- Flow: examples/todo/plan.flow.ts, from the root of the repository\n- Run autocue in: examples/todo\n- Spec: examples/todo/SPEC.md#Planning\n- It was recorded at: Todo, local, http://127.0.0.1:4321/\n- storage: localStorage\n\nRun `autocue record` on the flow, watch the result, then run `autocue pack`.",
+      "prompt": "Check out commit 5df89887a6b9d2a88e1e6fe823c56ea4ae7cbd4c (branch main).\n\nRecord the autocue demo \"Plan your day\" again.\n\n- Flow: examples/todo/plan.flow.ts, from the root of the repository\n- Run autocue in: examples/todo\n- Spec: examples/todo/SPEC.md#Planning\n- It was recorded at: Todo, local, http://127.0.0.1:4321/\n- storage: localStorage\n\nRun `autocue record` on the flow, watch the result, then run `autocue pack`.",
       "spec": {
         "path": "examples/todo/SPEC.md",
         "section": "Planning",

@@ -22,7 +22,7 @@ const ways: Array<{ title: string; text: string; href: string; code: string }> =
   },
   {
     title: 'Record yourself',
-    text: 'Use your own screen recorder and voice. Autocue moves the cursor and waits for your cue before each step.',
+    text: 'Use your own screen recorder and voice. Press play, and Autocue drives the app while you talk.',
     href: '/guides/record-yourself/',
     code: '$ autocue open --manual\n$ autocue run demo.flow.ts\n  press play when you are ready',
   },
@@ -90,7 +90,7 @@ const features: Array<{
   <section aria-label="A script and the video it makes">
     <Showcase />
     <p class="note">
-      The script on one side made the video on the other.
+      The script on one side made the video on the other.{' '}
       <a href={`${base}/demo/index.html`}>See the page that Autocue made for it</a>.
     </p>
   </section>
@@ -175,6 +175,7 @@ const features: Array<{
   header,
   .end {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 1.5rem;
     text-align: center;

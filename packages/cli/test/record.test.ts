@@ -40,9 +40,10 @@ describe('record', () => {
 
     // Only the copy has captions in its picture: the box behind the words darkens it.
     const { width, height } = demo;
-    const under = [width / 2, height * 0.955] as const;
-    const [plain] = await pixelOf(join(out, 'demo.mp4'), 1, ...under);
-    const [burned] = await pixelOf(join(out, 'demo-captioned.mp4'), 1, ...under);
+    const shown = demo.captions.cues[0].start + 0.5;
+    const under = [width / 2, height * 0.938] as const;
+    const [plain] = await pixelOf(join(out, 'demo.mp4'), shown, ...under);
+    const [burned] = await pixelOf(join(out, 'demo-captioned.mp4'), shown, ...under);
     assert.isAbove(plain ?? 0, 200);
     assert.isBelow(burned ?? 255, 180);
 
@@ -53,7 +54,7 @@ describe('record', () => {
       const errors: Array<string> = [];
       page.on('pageerror', ({ message }) => errors.push(message));
       // Straight from the disk, as someone who unzips a bundle opens it.
-      await page.goto(`file://${join(out, 'bundle/index.html')}`);
+      await page.goto(`file://${join(out, 'bundle/index.html')}#plan-your-day:${shown}`);
       const caption = page.getByTestId('caption');
       await caption.filter({ hasText: 'Type it and press Enter' }).waitFor();
       await page.keyboard.press('c');

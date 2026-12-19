@@ -1,5 +1,5 @@
 ---
-import { Code } from 'astro:components';
+import { Code } from '@astrojs/starlight/components';
 
 import bundle from '../../public/demo/autocue.json';
 
@@ -33,12 +33,7 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     <div class="code" tabindex="0" aria-label="The script of the demo">
       {steps.map(({ lines, chapter }) => (
         <div class="step" data-at={chapter < 0 ? undefined : demo.chapters[chapter].at}>
-          <Code
-            code={lines.join('\n')}
-            lang="ts"
-            themes={{ light: 'github-light', dark: 'github-dark' }}
-            defaultColor={false}
-          />
+          <Code code={lines.join('\n')} lang="ts" frame="none" />
         </div>
       ))}
     </div>
@@ -106,17 +101,16 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
         void video.play().catch(() => {});
       });
     }
-    // Safari also finds the track inside the MP4, and would show both.
+    // Safari leaves our captions off, and also finds the track inside the MP4, which would double them.
     const own = video.querySelector('track')?.track;
-    const hideOthers = () => {
+    const chooseTrack = () => {
       for (const track of video.textTracks) {
-        if (track !== own) {
-          track.mode = 'disabled';
-        }
+        track.mode = track === own ? 'showing' : 'disabled';
       }
     };
-    video.textTracks.addEventListener('addtrack', hideOthers);
-    hideOthers();
+    video.textTracks.addEventListener('addtrack', chooseTrack);
+    video.addEventListener('loadedmetadata', chooseTrack, { once: true });
+    chooseTrack();
     follow();
 
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -187,20 +181,16 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     background: color-mix(in oklab, var(--sl-color-accent) 14%, transparent);
     opacity: 1;
   }
-  .step :global(pre) {
-    margin: 0;
-    padding: 0 1rem;
-    overflow: visible;
-    border: 0;
-    background: none !important;
-    font-size: 0.78rem;
-    line-height: 1.65;
+  .step :global(.expressive-code) {
+    --ec-brdWd: 0;
+    --ec-codeBg: transparent;
+    --ec-codeFontSize: 0.78rem;
+    --ec-codeLineHt: 1.65;
+    --ec-codePadBlk: 0;
+    --ec-codePadInl: 1rem;
   }
-  .step :global(pre span) {
-    color: var(--shiki-dark);
-  }
-  :global([data-theme='light']) .step :global(pre span) {
-    color: var(--shiki-light);
+  .step :global(.copy) {
+    display: none;
   }
   video {
     display: block;
