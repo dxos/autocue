@@ -13,22 +13,23 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start',
-          items: ['start/install', 'start/first-demo', 'start/by-hand', 'start/your-app'],
+          items: ['start/install', 'start/first-demo'],
         },
         {
           label: 'Guides',
           items: [
-            'guides/agents',
-            'guides/flows',
-            'guides/by-hand',
+            'guides/your-app',
             'guides/trimming',
             'guides/captions',
             'guides/voice-over',
             'guides/side-by-side',
-            'guides/record-yourself',
             'guides/sharing',
             'guides/ci',
             'guides/troubleshooting',
+            {
+              label: 'By hand',
+              items: ['guides/without-an-agent', 'guides/flows', 'guides/by-hand', 'guides/record-yourself'],
+            },
           ],
         },
         {

@@ -30,7 +30,7 @@ Run `autocue stop`, or use another `--out`. After a crash, Autocue sees that the
 
 ## The demo starts signed out
 
-Each recording starts with an empty profile. See [Sign in](../../start/your-app/#sign-in).
+Each recording starts with an empty profile. See [Sign in](../your-app/#sign-in).
 
 ## The video is too long or too fast
 

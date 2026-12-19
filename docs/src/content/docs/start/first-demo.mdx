@@ -1,0 +1,90 @@
+---
+title: Make a demo with your agent
+description: Give your coding agent the Autocue skill, then ask it for the demo you want.
+sidebar:
+  label: Your first demo
+---
+
+import { Code } from '@astrojs/starlight/components';
+
+import skill from '../../../../../skills/autocue/SKILL.md?raw';
+
+You describe the demo. Your coding agent explores the app, writes the demo as a script and records it. [Install Autocue](../install/) first.
+
+## 1. Give your agent the skill
+
+Start your app, then run these in your project, with your app's address:
+
+```bash
+autocue init http://localhost:3000 --skill .claude/skills
+autocue doctor
+```
+
+`--skill` writes `autocue/SKILL.md` into the folder you name. `.claude/skills` is where Claude Code looks, so name another folder if your agent looks elsewhere. If your agent does not use skills, tell it to read that file.
+
+`init` also writes `autocue.config.mjs`, which says where your app is, and a small example script. `doctor` checks that everything is ready.
+
+Add `.autocue/` to your `.gitignore`, as recordings go there.
+
+<details>
+<summary>Read the skill</summary>
+
+<Code code={skill} lang="md" title="SKILL.md" wrap />
+
+</details>
+
+## 2. Ask for a demo
+
+Say what the viewer should see, in the order they should see it:
+
+> Make a demo of this todo app. Add a few things to a weekend list, tick one off, show just what's done, then share the list. Keep it under 20 seconds.
+
+The agent opens your app, tries the steps and writes them down as a script, called a flow. Then it records the flow and checks the video. You can watch the files appear:
+
+```text
+weekend.flow.mjs      The script
+.autocue/demo.mp4     The video
+```
+
+An agent can find the buttons by itself. What it cannot know is what matters to your viewer, so put that in the prompt:
+
+- **The steps, in order.** "Open a project, filter it by owner, then export it."
+- **What to start from.** "Use the sample project." Otherwise it makes up data of its own.
+- **The length.** "Keep it under a minute."
+- **Who it is for**, if it has a voice-over or captions that should say more than the step.
+- **The spec**, if you have one. "Show the steps under Export in docs/SPEC.md." The page then shows the spec beside the video.
+
+## 3. Ask for changes
+
+Watch the video, then say what to change. For most things the agent edits the flow and records it again:
+
+- "Start from an empty list."
+- "Slow down when the share dialog opens."
+- "Add a voice-over."
+- "Cut it to 15 seconds."
+
+## 4. Ask for a page to share
+
+> Commit the flow, record it again and make the page.
+
+The page has the video, its chapters, the script, and what it was recorded from. To look at it, run `autocue preview`. [Share a demo](../../guides/sharing/) covers where to put it.
+
+The page shows the script, so keep passwords and tokens out of it. The agent can [read them from the environment](../../guides/your-app/#sign-in) in a step that runs off camera.
+
+## Record it again later
+
+When the app changes, ask for the demo again. The page has a **Prompt** tab for this. It names the commit, the flow and the spec, so any agent can pick it up. Add what only you know with `prompt` in the flow:
+
+```js
+prompt: 'Use the sample project, not an empty one.',
+```
+
+## Update the skill
+
+After you update Autocue, delete `SKILL.md` and run `autocue init --skill .claude/skills` again. `init` keeps files that are already there.
+
+## Next
+
+- [Set it up for your app](../../guides/your-app/), with a dev server, sign-in and a ready signal.
+- [Add a voice-over](../../guides/voice-over/).
+- [Make a demo without an agent](../../guides/without-an-agent/).

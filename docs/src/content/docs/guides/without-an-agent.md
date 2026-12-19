@@ -1,9 +1,9 @@
 ---
-title: Write one yourself
+title: Make a demo without an agent
 description: Write and record a demo without an agent, in five steps.
 ---
 
-An agent can [write the script for you](../first-demo/). Writing one yourself is a good way to see how it works, and how to change what an agent wrote. [Install Autocue](../install/) first.
+An agent can [write the script for you](../../start/first-demo/). Writing one yourself is a good way to see how it works, and how to change what an agent wrote. [Install Autocue](../../start/install/) first.
 
 ## 1. Start your app
 
@@ -68,5 +68,5 @@ The page has the video, its chapters, the script, and what it was recorded from.
 ## Next
 
 - [Set it up for your app](../your-app/), with a dev server, sign-in and a ready signal.
-- [Write better flows](../../guides/flows/).
-- [Share the page](../../guides/sharing/).
+- [Write better flows](../flows/).
+- [Share the page](../sharing/).
