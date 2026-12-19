@@ -15,11 +15,11 @@ const Card = ({ demo }: { demo: Listed }) => {
   const [playing, setPlaying] = useState(false);
   /** Whole seconds left of the video that is playing. */
   const [left, setLeft] = useState<number>();
-  const files = `/${did}/${name}/`;
+  const files = `/demo/${did}/${name}/`;
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   return (
     <a
-      href={`/${handle}/${name}/`}
+      href={`/demo/${handle}/${name}/`}
       className="group block min-w-0 rounded-lg outline-offset-4 focus-visible:outline-2"
       // A finger has no hover, and its tap opens the demo. React misses the enter event of a card that appears under the mouse.
       onPointerOver={({ pointerType }) => setPlaying(pointerType === 'mouse' && !still.current)}

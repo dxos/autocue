@@ -22,7 +22,7 @@ export { Explore };
 
 /**
  * Serves autocue.dev. Its docs and other pages are static, and this adds the demos people publish with `autocue publish`,
- * at `/<handle>/<name>/`. Anyone can publish anything, and visitors sign in on this site, so none of it runs here: the
+ * at `/demo/<handle>/<name>/`. Anyone can publish anything, and visitors sign in on this site, so none of it runs here: the
  * page is always our own, filled from a manifest that fits the schema, and a file is served only if the manifest names
  * it, as a type that a browser does not run.
  */
@@ -276,19 +276,19 @@ const answer = Effect.fn('answer')(function* (request: Request) {
     return new Response('only GET and HEAD', { status: 405, headers: { allow: 'GET, HEAD' } });
   }
   const url = new URL(request.url);
-  const [first = '', name = '', ...rest] = yield* Effect.try({
+  const path = yield* Effect.try({
     try: () => decodeURIComponent(url.pathname.slice(1)).split('/'),
     catch: () => notFound('the address is not one that a browser makes'),
   });
-  const actor = first.toLowerCase();
+  const [first = '', second = '', name = '', ...rest] = path;
   if (first === 'api') {
-    switch (name) {
+    switch (second) {
       case 'explore':
         return yield* listDemos(url.searchParams);
       case 'accounts':
         return yield* suggestAccounts(url.searchParams.get('q') ?? '');
       case 'comments':
-        return yield* showComments(rest[0] ?? '', rest[1] ?? '');
+        return yield* showComments(name, rest[0] ?? '');
       // For a sign-in on this computer, whose accounts are in a directory on this computer too.
       case 'plc':
         return new Response(PLC_URL, { headers: COMMON });
@@ -299,15 +299,16 @@ const answer = Effect.fn('answer')(function* (request: Request) {
     const { did } = yield* lookUp(url.searchParams.get('handle')?.toLowerCase() ?? '');
     return json({ did }, 0);
   }
-  // Every handle has a dot and every DID a colon, which no page of the site's own does.
-  if (!/[.:]/.test(actor) || !name) {
+  // Every handle has a dot and every DID a colon, which no folder of the site's own does.
+  if (first !== 'demo' || !/[.:]/.test(second) || !name) {
     // The page that demos are put into is not one to open by itself.
     const asked = url.pathname.startsWith('/demo-page') ? new Request(new URL('/nothing', url)) : request;
     return yield* staticFile(ASSETS, asked);
   }
   if (rest.length === 0) {
-    return Response.redirect(`${url.origin}/${encodeURIComponent(actor)}/${encodeURIComponent(name)}/`, 301);
+    return Response.redirect(`${url.origin}${url.pathname}/`, 301);
   }
+  const actor = second.toLowerCase();
   const file = rest.join('/');
   return yield* file === '' ? showPage(url, actor, name) : showFile(request, actor, name, file);
 });

@@ -26,7 +26,7 @@ Autocue never sees the password. It asks to add and delete demos, posts and thei
 The agent gives you two addresses, for the demo and its post:
 
 ```text
-https://autocue.dev/alice.bsky.social/plan-the-weekend/
+https://autocue.dev/demo/alice.bsky.social/plan-the-weekend/
 https://bsky.app/profile/alice.bsky.social/post/3kxyz
 ```
 

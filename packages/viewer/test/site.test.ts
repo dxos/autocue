@@ -69,7 +69,7 @@ describe('autocue.dev', () => {
     const published = await world.run(['publish', BUNDLE, '--yes', '--text', 'Café plans ☕']);
     assert.strictEqual(published.code, 0, published.stderr);
     const [address = '', post] = published.stdout.trim().split('\n');
-    assert.strictEqual(address, `${world.site}/alice.test/plan-the-weekend/`);
+    assert.strictEqual(address, `${world.site}/demo/alice.test/plan-the-weekend/`);
 
     const [{ uri, value } = assert.fail('there is no post')] = await record(POST);
     assert.strictEqual(post, `https://bsky.app/profile/alice.test/post/${uri.split('/').at(-1)}`);
@@ -142,7 +142,7 @@ describe('autocue.dev', () => {
     await world.authorize(page, 'Authorize');
 
     // Back where they were.
-    await page.waitForURL(`${world.site}/alice.test/plan-the-weekend/`);
+    await page.waitForURL(`${world.site}/demo/alice.test/plan-the-weekend/`);
     await page.getByRole('button', { name: 'Like 0', exact: true }).click();
     await page.getByRole('button', { name: 'Like 1', exact: true }).waitFor();
     await page.getByRole('textbox', { name: 'Add a comment' }).fill('Does the list sync?');
@@ -215,7 +215,7 @@ describe('autocue.dev', () => {
 
   test('a demo goes out of view with its post if moderators hide it, but not if its author deletes it', async () => {
     const agent = await world.agentOf(did);
-    const statusOf = async (path: string) => (await fetch(`${world.site}/alice.test/${path}`)).status;
+    const statusOf = async (path: string) => (await fetch(`${world.site}/demo/alice.test/${path}`)).status;
     const wait = { timeout: 60_000, interval: 1_000 };
     const [posted] = await record(POST);
     const labelled = async () => {
@@ -341,7 +341,7 @@ describe('autocue.dev', () => {
     };
     await Promise.all([publishAs(did), publishAs(world.blocked)]);
 
-    const address = `${world.site}/${did}/evil/`;
+    const address = `${world.site}/demo/${did}/evil/`;
     const page = await world.browser.newPage();
     let alerts = 0;
     page.on('dialog', (dialog) => {
@@ -359,7 +359,7 @@ describe('autocue.dev', () => {
     assert.strictEqual(file.headers.get('x-content-type-options'), 'nosniff');
     // In the record, but not a file that the manifest names.
     assert.strictEqual((await fetch(`${address}index.html`)).status, 404);
-    assert.strictEqual((await fetch(`${world.site}/${world.blocked}/evil/`)).status, 404);
+    assert.strictEqual((await fetch(`${world.site}/demo/${world.blocked}/evil/`)).status, 404);
   });
 
   test('a demo is deleted with its post, and nothing else is', async () => {
@@ -376,13 +376,13 @@ describe('autocue.dev', () => {
       rkey: 'blog',
       record: { $type: COLLECTION, site: 'blog', root, createdAt: new Date().toISOString() },
     });
-    assert.strictEqual((await fetch(`${world.site}/${did}/blog/`)).status, 404);
+    assert.strictEqual((await fetch(`${world.site}/demo/${did}/blog/`)).status, 404);
     assert.match((await world.run(['unpublish', 'blog'])).stderr, /no demo named blog.*plan-the-weekend/);
     assert.match(
-      (await world.run(['unpublish', `${world.site}/${world.blocked}/evil/`])).stderr,
+      (await world.run(['unpublish', `${world.site}/demo/${world.blocked}/evil/`])).stderr,
       /belongs to/,
     );
-    const address = `${world.site}/${did}/plan-the-weekend/`;
+    const address = `${world.site}/demo/${did}/plan-the-weekend/`;
     assert.strictEqual((await fetch(address)).status, 200);
     assert.strictEqual((await world.run(['unpublish', address])).code, 0);
     assert.deepStrictEqual((await record(COLLECTION)).map(({ name }) => name).toSorted(), [

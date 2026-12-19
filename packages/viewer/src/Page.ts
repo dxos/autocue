@@ -74,7 +74,7 @@ export const demoPage = Effect.fn('demoPage')(function* (options: {
   const { archive: _, ...shown } = manifest;
   const [demo] = manifest.demos;
   const data: PageData = { manifest: shown, did: publisher.did, handle: nameOf(publisher), name };
-  const url = `${origin}/${data.handle}/${name}/`;
+  const url = `${origin}/demo/${data.handle}/${name}/`;
   const text: Record<string, string> = {
     description: demo.description ?? '',
     'og:description': demo.description ?? '',

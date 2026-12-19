@@ -168,7 +168,7 @@ export const preparePublish = Effect.fn('preparePublish')(
     ]);
     const { did, session } = account;
     const name = slug(options.name ?? packed.title);
-    const address = `${viewer}/${account.name}/${name}/`;
+    const address = `${viewer}/demo/${account.name}/${name}/`;
     const post = options.unlisted ? undefined : yield* preparePost(shown, address, options.text);
 
     const existing = yield* find(account, name);
@@ -311,8 +311,9 @@ export const unpublish = Effect.fn('unpublish')(
     const account = yield* signedIn([{ collection: COLLECTION, action: 'delete' }]);
     const { did, session } = account;
     const viewer = yield* viewerUrl;
-    const [owner, name = named] = named.startsWith(`${viewer}/`)
-      ? named.slice(viewer.length + 1).split('/')
+    const prefix = `${viewer}/demo/`;
+    const [owner, name = named] = named.startsWith(prefix)
+      ? named.slice(prefix.length).split('/')
       : [undefined];
     if (owner !== undefined && owner !== account.name && owner !== did) {
       return yield* fail(`${named} belongs to ${owner}, and you are signed in as ${account.name}`);
@@ -342,7 +343,7 @@ export const unpublish = Effect.fn('unpublish')(
     ]);
     return {
       name,
-      url: `${viewer}/${account.name}/${name}/`,
+      url: `${viewer}/demo/${account.name}/${name}/`,
       post: post && `at://${did}/${POST_COLLECTION}/${post}`,
     };
   },

@@ -28,7 +28,7 @@ const decodeListed = Schema.decodeUnknownEffect(Schema.Array(Listed));
 /** Whether a post links to the page of its author's demo, so that the likes of some other post do not count for it. */
 const links = ({ record }: Post, name: string) =>
   (record.facets ?? []).some(({ features }) =>
-    features.some(({ uri = '' }) => URL.canParse(uri) && new URL(uri).pathname.split('/')[2] === name),
+    features.some(({ uri = '' }) => URL.canParse(uri) && new URL(uri).pathname.split('/')[3] === name),
   );
 
 export class Explore extends DurableObject<{ APPVIEW_URL: string }> {

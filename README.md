@@ -9,7 +9,7 @@ Describe a demo of your web app, and your coding agent makes the video:
 
 > Make a demo of this todo app. Add a few things to a weekend list, tick one off, show just what's done, then share the list. Keep it under 20 seconds.
 
-[![The video of that demo: three tasks are added to a list, one is ticked off, the list is filtered to show it, and the list is shared](https://raw.githubusercontent.com/dxos/autocue/main/.github/demo.gif)](https://autocue.dev/demo/)
+[![The video of that demo: three tasks are added to a list, one is ticked off, the list is filtered to show it, and the list is shared](https://raw.githubusercontent.com/dxos/autocue/main/.github/demo.gif)](https://autocue.dev/demo/autocue.dev/plan-the-weekend/)
 
 The agent tries the steps in your app and writes them as a script. Autocue records the script in a real browser, with a visible cursor. Then it cuts the pauses, and gives you an MP4 with chapters and captions, and a page to share it on.
 
