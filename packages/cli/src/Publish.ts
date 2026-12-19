@@ -4,6 +4,7 @@ import { Clock, Config, Effect, FileSystem, Option, Path, Schema } from 'effect'
 import { playerHtml } from './Assets.ts';
 import { allows, type SignedIn, signedIn } from './Atproto.ts';
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
+import { makePost, POST_COLLECTION, postText } from './Bluesky.ts';
 import { bundleFiles, Manifest } from './Manifest.ts';
 import { slug } from './Pack.ts';
 import { renderPage } from './Page.ts';
@@ -80,8 +81,64 @@ const viewerUrl = Config.String('AUTOCUE_VIEWER_URL').pipe(
   Effect.map((url) => url.replace(/\/$/, '')),
 );
 
+const preparePost = Effect.fnUntraced(function* (
+  { name, session }: SignedIn,
+  manifest: Manifest,
+  url: string,
+  text: string | undefined,
+) {
+  const [demo] = manifest.demos;
+  const video = demo.videos.find(({ src }) => src.endsWith('.mp4'))?.src;
+  if (!video) {
+    return yield* fail('Bluesky takes MP4 videos only, and the bundle has none');
+  }
+  const words = yield* postText({ title: manifest.title, description: demo.description, text, url });
+  if (!(yield* allows(session, { collection: POST_COLLECTION, action: 'create' }))) {
+    return yield* fail(
+      `your sign-in does not let autocue post to Bluesky. Run \`autocue login ${name} --bluesky\` to allow it.`,
+    );
+  }
+  return { demo, video, words };
+});
+
+const sendPost = Effect.fnUntraced(function* (
+  { did, name, session }: SignedIn,
+  { demo, video, words }: Effect.Success<ReturnType<typeof preparePost>>,
+  blobs: ReadonlyMap<string, Blob>,
+) {
+  const blob = blobs.get(video);
+  if (blob?.mimeType !== 'video/mp4') {
+    return yield* fail("could not post to Bluesky: your account's server did not take the video as an MP4");
+  }
+  const written = yield* call(session, Written, 'post to Bluesky', 'com.atproto.repo.createRecord', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      repo: did,
+      collection: POST_COLLECTION,
+      record: makePost({
+        words,
+        demo,
+        video: blob,
+        captions: demo.captions && blobs.get(demo.captions.file),
+        createdAt: new Date(yield* Clock.currentTimeMillis),
+      }),
+    }),
+  });
+  if (!written) {
+    return yield* fail('could not post to Bluesky');
+  }
+  return { url: `https://bsky.app/profile/${name}/post/${written.uri.split('/').at(-1)}`, uri: written.uri };
+});
+
 export const publishBundle = Effect.fn('publishBundle')(
-  function* (options: { bundle: string; name?: string | undefined; replace: boolean }) {
+  function* (options: {
+    bundle: string;
+    name?: string | undefined;
+    replace: boolean;
+    /** Posts the first demo's video to Bluesky too. `text` is what to say in place of its title and description. */
+    bluesky?: { text?: string | undefined } | undefined;
+  }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const { bundle } = options;
@@ -99,6 +156,9 @@ export const publishBundle = Effect.fn('publishBundle')(
     const { did, session } = account;
     const name = slug(options.name ?? manifest.title);
     const address = `${viewer}/${account.name}/${name}/`;
+
+    // Whatever would stop the post is found before anything is public.
+    const post = options.bluesky && (yield* preparePost(account, manifest, address, options.bluesky.text));
 
     const existing = yield* find(account, name);
     if (existing) {
@@ -161,7 +221,17 @@ export const publishBundle = Effect.fn('publishBundle')(
     if (!written) {
       return yield* fail(`could not publish ${name}`);
     }
-    return { url: address, uri: written.uri, files: uploaded.length };
+    const result = { url: address, uri: written.uri, files: uploaded.length };
+    if (!post) {
+      return result;
+    }
+    const blobs = new Map(uploaded.map(([file, { blob }]) => [file, blob]));
+    const posted = yield* sendPost(account, post, blobs).pipe(
+      Effect.mapError(({ message }) =>
+        fail(`${message}. The demo is published at ${address}. To try both again, add --replace.`),
+      ),
+    );
+    return { ...result, post: posted };
   },
   Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('publish the demo')(error))),
 );
@@ -197,7 +267,7 @@ export const unpublish = Effect.fn('unpublish')(
         `you have no demo named ${name}. ${demos.length > 0 ? `You have: ${demos.join(', ')}` : 'You have published none'}`,
       );
     }
-    if (!(yield* allows(session, 'delete'))) {
+    if (!(yield* allows(session, { collection: COLLECTION, action: 'delete' }))) {
       return yield* fail(
         `you signed in before autocue could delete demos. Run \`autocue login ${account.name}\` to allow it.`,
       );

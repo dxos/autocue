@@ -72,10 +72,10 @@ describe('publish', () => {
       child.on('close', (code) => resolve({ code, stdout, stderr }));
     });
 
-  const signIn = async (answer: string) => {
+  const signIn = async (answer: string, ...flags: ReadonlyArray<string>) => {
     const page = await browser.newPage();
     const address = Promise.withResolvers<string>();
-    const done = run(['login', did, '--no-browser'], (text) => {
+    const done = run(['login', did, '--no-browser', ...flags], (text) => {
       const url = /http\S+(?=\n)/.exec(text)?.[0];
       if (url) {
         address.resolve(url);
@@ -241,6 +241,36 @@ describe('publish', () => {
       interval: 1_000,
     });
     assert.strictEqual((await fetch(`${address}weekend/demo.mp4`)).status, 404);
+  });
+
+  test('a demo is posted to Bluesky only from a sign-in that allows it', async () => {
+    const publish = ['publish', BUNDLE, '--bluesky', '--text', 'Café plans ☕'];
+    assert.match((await run(publish)).stderr, /autocue login .* --bluesky/);
+    assert.strictEqual((await fetch(`${viewer}/${did}/plan-the-weekend/`)).status, 404);
+
+    assert.strictEqual((await signIn('Authorize', '--bluesky')).code, 0);
+    const { code, stdout, stderr } = await run(publish);
+    assert.strictEqual(code, 0, stderr);
+    const [address = '', post] = stdout.trim().split('\n');
+
+    const agent = await agentOf(did);
+    const { data } = await agent.com.atproto.repo.listRecords({
+      repo: did,
+      collection: 'app.bsky.feed.post',
+    });
+    assert.strictEqual(data.records.length, 1);
+    const { uri, value } = JSON.parse(JSON.stringify(data.records[0]));
+    assert.strictEqual(post, `https://bsky.app/profile/${did}/post/${uri.split('/').at(-1)}`);
+    assert.strictEqual(value.text, `Café plans ☕\n\n${address.replace('http://', '').replace(/\/$/, '')}`);
+    assert.strictEqual(value.facets[0].features[0].uri, address);
+    assert.strictEqual(value.embed.video.mimeType, 'video/mp4');
+    assert.deepStrictEqual(value.embed.aspectRatio, { width: 1920, height: 1200 });
+    assert.strictEqual(value.embed.captions[0].file.mimeType, 'text/vtt');
+
+    // The post keeps its video when the demo's page goes.
+    assert.strictEqual((await run(['unpublish', 'plan-the-weekend'])).code, 0);
+    const video = await agent.com.atproto.sync.getBlob({ did, cid: value.embed.video.ref.$link });
+    assert.deepStrictEqual(Buffer.from(video.data), readFileSync(join(BUNDLE, 'weekend/demo.mp4')));
   });
 
   test('signing out ends the session', async () => {

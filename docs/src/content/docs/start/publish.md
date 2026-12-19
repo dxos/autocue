@@ -17,7 +17,7 @@ The agent checks with you first, because everything you publish is public. That 
 
 The first time, the agent asks for your handle, such as `alice.bsky.social`. Your browser then opens your account's own page, where you enter your password and allow access.
 
-Autocue never sees the password. It asks to add, change and delete `place.wisp.fs` records and their files, and it cannot post or read anything private.
+Autocue never sees the password. It asks to add, change and delete `place.wisp.fs` records and their files. It cannot read anything private, and it cannot post to Bluesky unless you [ask for that](#post-it-to-bluesky).
 
 ## 3. Send the link
 
@@ -28,6 +28,30 @@ https://demo.autocue.dev/alice.bsky.social/plan-the-weekend/
 ```
 
 The last part comes from the demo's title.
+
+## Post it to Bluesky
+
+If your account is on Bluesky, the agent can post the demo there as it publishes it:
+
+> Publish the demo, and post it to Bluesky.
+
+The post plays the video itself, with its captions, and links to the demo's page. It says the demo's title and description, unless you give the agent other words. The agent shows you the words first.
+
+Posting needs its own permission, so you sign in once more the first time. Without an agent:
+
+```bash
+autocue login alice.bsky.social --bluesky
+autocue publish --bluesky --text "Plan your weekend in four clicks"
+```
+
+`--text` is optional. A post holds 300 characters, and the link uses some of them.
+
+Some things to know:
+
+- Bluesky prepares a video after it is posted, so it can be missing from the post for the first few seconds.
+- Bluesky takes videos only from accounts with a confirmed email address, and it limits their size, their length and how many you post in a day.
+- If the bundle has several demos, the post plays the first.
+- Deleting the demo does not delete the post. Delete that on Bluesky.
 
 ## Publish it without an agent
 
@@ -43,7 +67,7 @@ autocue publish
 
 ## Publish a new version
 
-Record the demo again, then ask the agent to replace the one you published. The address stays the same. Without an agent, that is `autocue publish --replace`. Autocue does not overwrite a demo unless you ask.
+Record the demo again, then ask the agent to replace the one you published. The address stays the same. Without an agent, that is `autocue publish --replace`. With `--bluesky`, it makes a new post. Autocue does not overwrite a demo unless you ask.
 
 ## Take it down
 

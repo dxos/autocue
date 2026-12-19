@@ -8,7 +8,8 @@ import { Config, Console, Deferred, Effect, FileSystem, Path, Predicate, Schema 
 import { HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
 import { fail, failedTo } from './AutocueError.ts';
-import { clientMetadata, SCOPE } from './ClientMetadata.ts';
+import { POST_COLLECTION } from './Bluesky.ts';
+import { BLUESKY_SCOPE, clientMetadata, SCOPE } from './ClientMetadata.ts';
 import { configDirectory } from './Directories.ts';
 import { exec } from './Exec.ts';
 import { localPort, localServer } from './LocalServer.ts';
@@ -87,7 +88,7 @@ const makeClient = Effect.fnUntraced(function* (port?: number) {
       const metadata = local
         ? atproto.atprotoLoopbackClientMetadata(
             atproto.buildAtprotoLoopbackClientId({
-              scope: SCOPE,
+              scope: BLUESKY_SCOPE,
               redirect_uris: ['http://127.0.0.1/callback'],
             }),
           )
@@ -156,8 +157,10 @@ const openBrowser = (url: string) => {
   return (platform === 'darwin' || platform === 'win32' ? open[platform] : open.linux).pipe(Effect.ignore);
 };
 
-/** Whether a granted scope covers this on published demos. Sign-ins from before autocue could delete do not. */
-export const grants = (scope: string, action: 'create' | 'delete') => {
+export type Permission = { collection: string; action: 'create' | 'delete' };
+
+/** Whether a granted scope covers this. A sign-in keeps the scope it was given, and autocue has asked for more since. */
+export const grants = (scope: string, { collection, action }: Permission) => {
   const granted = scope.split(' ');
   return (
     granted.some((each) => each.startsWith('blob')) &&
@@ -165,27 +168,28 @@ export const grants = (scope: string, action: 'create' | 'delete') => {
       const [resource = '', query = ''] = each.split('?');
       const actions = new URLSearchParams(query).getAll('action');
       // With no actions named, all of them are allowed.
-      return resource === `repo:${COLLECTION}` && (actions.length === 0 || actions.includes(action));
+      return resource === `repo:${collection}` && (actions.length === 0 || actions.includes(action));
     })
   );
 };
 
-export const allows = (session: OAuthSession, action: 'create' | 'delete') =>
+export const allows = (session: OAuthSession, permission: Permission) =>
   Effect.tryPromise({
     try: () => session.getTokenInfo(false),
     catch: failedTo('see what your sign-in allows'),
-  }).pipe(Effect.map(({ scope }) => grants(scope, action)));
+  }).pipe(Effect.map(({ scope }) => grants(scope, permission)));
 
 const name = ({ did, handle }: { did: string; handle?: string | undefined }) => handle ?? did;
 
 export const login = Effect.fn('login')(
-  function* (options: { account: string; browser: boolean }) {
+  function* (options: { account: string; browser: boolean; bluesky: boolean }) {
     const { port, callback, reply } = yield* listen;
     const client = yield* makeClient(port);
     const account = options.account.replace(/^@/, '');
     const attempt = <A>(run: (signal: AbortSignal) => Promise<A>) =>
       Effect.tryPromise({ try: run, catch: failedTo(`sign in as ${account}`) });
-    const url = yield* attempt((signal) => client.authorize(account, { scope: SCOPE, signal }));
+    const scope = options.bluesky ? BLUESKY_SCOPE : SCOPE;
+    const url = yield* attempt((signal) => client.authorize(account, { scope, signal }));
     yield* Console.error(`Sign in on your account's own page:\n${url}`);
     if (options.browser) {
       yield* openBrowser(url.href);
@@ -201,11 +205,17 @@ export const login = Effect.fn('login')(
         return yield* fail('the sign-in was declined');
       }
       const { session } = yield* attempt(() => client.callback(params));
-      if (!(yield* allows(session, 'delete'))) {
-        yield* Effect.ignore(attempt(() => session.signOut()));
-        return yield* fail(
-          `could not sign in as ${account}: the server did not allow autocue to write ${COLLECTION} records`,
-        );
+      const needed: ReadonlyArray<Permission> = [
+        { collection: COLLECTION, action: 'delete' },
+        ...(options.bluesky ? [{ collection: POST_COLLECTION, action: 'create' } as const] : []),
+      ];
+      for (const permission of needed) {
+        if (!(yield* allows(session, permission))) {
+          yield* Effect.ignore(attempt(() => session.signOut()));
+          return yield* fail(
+            `could not sign in as ${account}: the server did not allow autocue to write ${permission.collection} records`,
+          );
+        }
       }
       const { handle } = yield* attempt(() => client.identityResolver.resolve(session.did));
       const saved = yield* readAccount;

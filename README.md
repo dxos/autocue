@@ -23,7 +23,7 @@ It works with any app that opens in a browser. It needs no plugin, no change to 
 - **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
 - **Several people.** Each one gets a browser, recorded side by side.
-- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Atmosphere account with one command, or host it yourself.
+- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Atmosphere account with one command, post the video to Bluesky, or host it yourself.
 
 ## Install
 

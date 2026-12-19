@@ -12,7 +12,7 @@ autocue preview
 
 ## Publish it
 
-`autocue publish` gives the page a public address, from your Atmosphere account. See [Publish your demo](../../start/publish/).
+`autocue publish` gives the page a public address, from your Atmosphere account. See [Publish your demo](../../start/publish/). Add `--bluesky` to [post the video to Bluesky](../../start/publish/#post-it-to-bluesky) as well.
 
 ## Host it yourself
 

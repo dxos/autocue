@@ -2,6 +2,7 @@ import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 
 import { login as signIn, logout as signOut } from '../Atproto.ts';
+import { fail } from '../AutocueError.ts';
 import { publishBundle, unpublish as deleteDemo } from '../Publish.ts';
 import { bundle, bundlePath, print } from './shared.ts';
 
@@ -14,6 +15,10 @@ export const login = Command.make(
     browser: Flag.Boolean('browser').pipe(
       Flag.withDescription('Open the sign-in page. With --no-browser, autocue only prints its address'),
       Flag.withDefault(true),
+    ),
+    bluesky: Flag.Boolean('bluesky').pipe(
+      Flag.withDescription('Also allow posting to Bluesky, for `autocue publish --bluesky`'),
+      Flag.withDefault(false),
     ),
   },
   Effect.fnUntraced(function* (options) {
@@ -48,19 +53,37 @@ export const publish = Command.make(
       Flag.withDescription('Overwrite the demo that is already at that address'),
       Flag.withDefault(false),
     ),
+    bluesky: Flag.Boolean('bluesky').pipe(
+      Flag.withDescription('Also post it to Bluesky, with the video and a link to its page'),
+      Flag.withDefault(false),
+    ),
+    text: Flag.String('text').pipe(
+      Flag.withDescription(
+        "What the Bluesky post says before the link. The demo's title and description by default",
+      ),
+      Flag.optional,
+    ),
   },
-  Effect.fnUntraced(function* ({ bundle, name, replace }) {
+  Effect.fnUntraced(function* ({ bundle, name, replace, bluesky, text }) {
+    if (Option.isSome(text) && !bluesky) {
+      return yield* fail('--text is for a Bluesky post. Add --bluesky to make one.');
+    }
     const result = yield* publishBundle({
       bundle: yield* bundlePath(bundle),
       name: Option.getOrUndefined(name),
       replace,
+      bluesky: bluesky ? { text: Option.getOrUndefined(text) } : undefined,
     });
-    yield* print(result, result.url);
+    yield* print(result, 'post' in result ? `${result.url}\n${result.post.url}` : result.url);
   }),
 ).pipe(
   Command.withDescription(
     'Publish a bundle for anyone to see, from your Atmosphere account, and print its address',
   ),
+  Command.withExamples([
+    { command: 'autocue publish', description: 'Publish the demo you packed last' },
+    { command: 'autocue publish --bluesky', description: 'Publish it, and post the video to Bluesky' },
+  ]),
 );
 
 export const unpublish = Command.make(
