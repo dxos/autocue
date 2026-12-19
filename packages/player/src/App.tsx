@@ -23,12 +23,12 @@ const Logo = () => (
     href="https://autocue.dev"
     target="_blank"
     rel="noopener"
-    className="relative mx-2 shrink-0 rounded-sm outline-offset-4 focus-visible:outline-2 sm:-top-px"
+    className="relative mx-2 shrink-0 rounded-sm outline-offset-4 focus-visible:outline-2 lg:-top-px"
   >
     <picture>
-      <source media="(width < 40rem)" srcSet={icon} />
+      <source media="(width < 64rem)" srcSet={icon} />
       <source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
-      <img src={logoLight} alt="Autocue" className="h-4 w-auto" />
+      <img src={logoLight} alt="Autocue" className="h-4 w-auto max-lg:h-7" />
     </picture>
   </a>
 );
@@ -57,21 +57,32 @@ export const App = ({ manifest }: { manifest: Manifest }) => {
       demo={demo}
       startAt={place.at ?? 0}
       header={(actions) => (
-        <Toolbar.Root aria-label="Demo" classNames="h-10 shrink-0 border-b border-separator px-1">
+        <Toolbar.Root
+          aria-label="Demo"
+          classNames="shrink-0 border-b border-separator px-1 max-lg:py-0.5 max-sm:flex-wrap lg:h-10"
+        >
           <Logo />
-          <h1 className="ms-1 min-w-0 truncate border-s border-separator ps-3 font-medium">
-            {manifest.title}
-          </h1>
-          {manifest.publisher && (
-            <span className="mx-2 min-w-0 truncate text-fg-muted">by {manifest.publisher}</span>
-          )}
+          {/* Beside the logo until there is no room. Then who published it goes under the title. */}
+          <div className="ms-1 flex min-w-0 gap-x-2 border-s border-separator ps-3 max-lg:flex-col max-sm:flex-1">
+            <h1 className="min-w-0 truncate font-medium max-lg:text-sm max-lg:leading-tight">
+              {manifest.title}
+            </h1>
+            {manifest.publisher && (
+              <p className="min-w-0 truncate text-fg-muted max-lg:text-xs max-lg:leading-tight">
+                by {manifest.publisher}
+              </p>
+            )}
+          </div>
           {demos.length > 1 && (
             <Select.Root
               items={items}
               value={[demo.id]}
               onValueChange={({ value }) => value[0] && (location.hash = value[0])}
             >
-              <Select.Trigger aria-label="Choose a demo" classNames="w-60" />
+              <Select.Trigger
+                aria-label="Choose a demo"
+                classNames="w-60 max-sm:order-last max-sm:w-auto max-sm:basis-full sm:shrink-0"
+              />
               <Select.Content>
                 {items.map((item) => (
                   <Select.Item key={item.value} item={item} />
@@ -79,10 +90,12 @@ export const App = ({ manifest }: { manifest: Manifest }) => {
               </Select.Content>
             </Select.Root>
           )}
-          <Toolbar.Separator variant="gap" />
+          <Toolbar.Separator variant="gap" classNames="max-sm:hidden" />
           <Menu.Root onSelect={({ value }) => download(value)}>
             <Menu.Trigger asChild>
-              <Button.Root variant="ghost" icon="ph--download-simple--regular" label="Download" />
+              <Button.Root variant="ghost" icon="ph--download-simple--regular">
+                <span className="max-sm:sr-only">Download</span>
+              </Button.Root>
             </Menu.Trigger>
             <Menu.Content>
               {downloads.map(({ href, label }) => (

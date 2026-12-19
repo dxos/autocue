@@ -4,3 +4,8 @@ declare module 'virtual:icons' {
   export default sprite;
 }
 declare module '@dxos-theme' {}
+
+/** Only Safari has this. On an iPhone it is the one way to fill the screen. */
+interface HTMLVideoElement {
+  webkitEnterFullscreen?: () => void;
+}

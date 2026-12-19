@@ -2,7 +2,7 @@ import * as Button from '@dxos/react-ui/Button';
 import * as Layout from '@dxos/react-ui/Layout';
 import * as ScrollArea from '@dxos/react-ui/ScrollArea';
 import * as Tabs from '@dxos/react-ui/Tabs';
-import { type CSSProperties, type ReactNode, useCallback, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 
 import type { BundledDemo } from '../../cli/src/Manifest.ts';
 import { Captions } from './Captions.tsx';
@@ -10,6 +10,7 @@ import { Shortcuts, useShortcuts } from './Shortcuts.tsx';
 import { useStored } from './storage.ts';
 import { Timeline } from './Timeline.tsx';
 import { Transport } from './Transport.tsx';
+import { useFullscreen } from './useFullscreen.ts';
 import { usePlayback } from './usePlayback.ts';
 import { ChaptersView, PromptView, RecordingView, ScriptView, SpecView } from './views.tsx';
 
@@ -25,13 +26,7 @@ export const Demo = ({ demo, startAt, header }: DemoProps) => {
   const { videoRef, seek, play } = playback;
 
   const toggleCaptions = () => setCaptions(captions === 'on' ? 'off' : 'on');
-  const toggleFullscreen = useCallback(() => {
-    const change = document.fullscreenElement
-      ? document.exitFullscreen()
-      : screen.current?.requestFullscreen();
-    // Refused where the page is embedded without leave to fill the screen.
-    change?.catch(() => {});
-  }, []);
+  const toggleFullscreen = useFullscreen(screen, videoRef, captions === 'on');
   useShortcuts({ playback, toggleCaptions, toggleFullscreen, showHelp: () => setHelp(true) });
 
   const tabs = [
@@ -60,6 +55,7 @@ export const Demo = ({ demo, startAt, header }: DemoProps) => {
             icon="ph--keyboard--regular"
             label="Keyboard shortcuts"
             iconOnly
+            classNames="pointer-coarse:hidden"
             onClick={() => setHelp(true)}
           />,
         )}
