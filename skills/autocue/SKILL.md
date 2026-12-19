@@ -13,7 +13,7 @@ Autocue drives a real browser and records it. You explore the app by hand, write
 npx autocue doctor
 ```
 
-Fix what it reports. With no `autocue.config.*`, run `npx autocue init <url>` first. Set `serve.command` in the config if the app is not running.
+Fix what it reports. With no `autocue.config.*`, run `npx autocue init <url>` first. If the app is not running, set `serve: { command: 'npm start' }` in the config, and Autocue starts and stops it. `ready: 'main'` is a selector that shows once the app has loaded.
 
 ## 2. Explore
 
@@ -28,6 +28,18 @@ npx autocue stop
 ```
 
 `open` returns at once and leaves the browser running. Read the screenshot: its path is printed. `text` and `count` read the page for less. A session with nothing happening ends by itself after five minutes.
+
+These take a target, which is `selector` or `text`, and may have `exact` and `timeout`:
+
+| Gesture                  | Other inputs                                         |
+| ------------------------ | ---------------------------------------------------- |
+| `click`                  | `button`, `double`                                   |
+| `type`, `fill`           | `value`. `type` goes key by key, and `fill` at once  |
+| `hover`, `count`, `text` |                                                      |
+| `scroll`                 | `by`, in pixels. A negative number scrolls up        |
+| `waitFor`                | `state`: `visible`, `hidden`, `attached`, `detached` |
+
+These do not: `press` (`key`), `goto` (`url`), `drag` (`from`, `to`), `screenshot` (`name`, `fullPage`), `eval` (`expr`), `speed` (`factor`) and `sleep` (`ms`). A flow has the same gestures with the same inputs.
 
 ## 3. Write the flow
 
@@ -55,6 +67,8 @@ export default {
 - One step is one chapter and one caption. Aim for three to seven, each named for what the viewer sees.
 - `setup: true` steps run off camera. Put sign-in and sample data there.
 - End a step on its result with `waitFor`. Do not guess with `sleep`.
+- A step lasts at least as long as its caption takes to read, about 1.5 to 4 seconds. Set `pace: 2000` on one to hold its result for that many milliseconds.
+- `title` opens the video with a title card of a few seconds. Leave it out of a very short demo.
 - Use `demo` for what the viewer should see, and `page` (Playwright) for checks and the rest.
 - Prefer roles, labels and test ids to class names: `role=button[name="Save"]`.
 - Use made-up data. Never put a password or a token in a flow, as `pack` publishes the script.
@@ -67,13 +81,13 @@ npx autocue record demo.flow.mjs
 
 When a step fails it prints why, with a screenshot of the moment. To fix one step without starting over, use `autocue open`, `autocue run demo.flow.mjs`, edit, then `autocue run` to carry on.
 
-Watch the result before you say it works. Look at frames:
+Watch the result before you say it works. This puts one frame a second in a picture, for up to a minute:
 
 ```bash
-ffmpeg -v error -y -i .autocue/demo.mp4 -vf "fps=1,scale=480:-1,tile=4x4" -frames:v 1 .autocue/sheet.png
+ffmpeg -v error -y -i .autocue/demo.mp4 -vf "fps=1,scale=320:-1,tile=5x12" -frames:v 1 .autocue/sheet.png
 ```
 
-Check that the captions match the steps, that nothing private shows, and that the result of each step is visible. `autocue trim --report` gives the length of each chapter. `--duration 45-60` aims for a length, and `--voice-over` speaks each step.
+Check that the captions match the steps, that nothing private shows, and that the result of each step is visible. `autocue trim --report` gives the length of each chapter. `--duration 45-60` shortens or lengthens pauses to aim for a length. It cannot shorten motion, or add a pause that was not recorded. `--voice-over` speaks each step.
 
 Captions are a track, so they are not in those frames: read `.autocue/captions.vtt`. If the video will go somewhere that shows no captions, such as a chat or a pull request, pass `--burn-captions` and send `.autocue/demo-captioned.mp4`.
 

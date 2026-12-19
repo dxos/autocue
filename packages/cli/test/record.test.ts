@@ -26,15 +26,21 @@ describe('record', () => {
       ['Add a task', 'Finish a task', 'Share the list'],
     );
     assert.strictEqual(demo.chapters[0].ms, 0);
-    assert.isBelow(demo.seconds, json(join(out, 'timeline.json')).seconds + 0.2);
+    // These steps take a moment each, and are held until their captions can be read.
+    const starts = [...demo.chapters.map(({ ms }: { ms: number }) => ms / 1000), demo.seconds];
+    assert.isTrue(
+      starts.slice(1).every((end, index) => end - starts[index] >= 1.5),
+      `chapters start at ${starts.join(', ')}`,
+    );
     assert.match(
       readFileSync(join(out, 'captions.vtt'), 'utf8'),
       /<b>Add a task<\/b>\nType it and press Enter/,
     );
-    // The page's background, which a shift in colour would move. The app is asked for light mode.
+    // The page's background, which a shift in colour would move by more than rounding does, and that differs between
+    // versions of ffmpeg. The app is asked for light mode.
     const pixel = await pixelOf(join(out, 'demo.mp4'), 1, 5, 5);
     assert.isTrue(
-      [244, 245, 247].every((value, channel) => Math.abs(value - (pixel[channel] ?? 0)) <= 3),
+      [244, 245, 247].every((value, channel) => Math.abs(value - (pixel[channel] ?? 0)) <= 5),
       `background is ${pixel.join(', ')}`,
     );
 

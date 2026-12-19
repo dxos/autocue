@@ -10,7 +10,7 @@ import { print, settings } from './shared.ts';
 
 const configTemplate = (
   url: string,
-) => `// Every field: run \`autocue open --help\`, or see the configuration page in the docs.
+) => `// Every field: https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/config.md
 export default {
   url: ${JSON.stringify(url)},
   // serve: { command: 'npm run dev' },
@@ -82,7 +82,9 @@ export const init = Command.make(
           names.includes(name) ? `wrote ${name}` : `kept ${name}, which was already there`,
         ),
         '',
-        'next: autocue doctor, then autocue record demo.flow.mjs',
+        Option.isSome(skills)
+          ? 'next: autocue doctor, then ask your agent for a demo'
+          : 'next: autocue doctor, then autocue record demo.flow.mjs',
         'add .autocue/ to .gitignore, as that is where recordings go',
       ].join('\n'),
     );

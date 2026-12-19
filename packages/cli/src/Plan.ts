@@ -39,6 +39,9 @@ export const framesDiffer = (reference: Uint8Array, frame: Uint8Array): boolean 
 /** Seconds it takes to read a line on screen. */
 export const readingTime = (text: string): number => Math.min(4, Math.max(1.5, 0.8 + text.length * 0.055));
 
+const captionTime = ({ text, subtitle }: { text: string; subtitle?: string | undefined }) =>
+  readingTime(`${text} ${subtitle ?? ''}`);
+
 export type PlanInput = {
   fps: number;
   moving: ReadonlyArray<boolean>;
@@ -56,7 +59,7 @@ export type Plan = {
   fps: number;
   /** Frames of the recording to keep, in order. */
   kept: ReadonlyArray<number>;
-  /** Kept frames, by their position in `kept`, that stay up for longer. */
+  /** Kept frames, by their position in `kept`, that stay up for longer: to read a caption, or hear a line. */
   holds: ReadonlyArray<Hold>;
   seconds: number;
   /** Where a moment of the recording lands in the result, both in milliseconds. */
@@ -85,7 +88,7 @@ export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = []
     .filter(({ kind, text }) => kind !== 'chapter' && text !== '')
     .map(({ ms, text, subtitle }) => ({
       from: frameAt(ms),
-      to: frameAt(ms + readingTime(`${text} ${subtitle ?? ''}`) * 1000),
+      to: frameAt(ms + captionTime({ text, subtitle }) * 1000),
     }));
 
   const kept: Array<number> = [];
@@ -112,10 +115,17 @@ export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = []
   });
 
   const holds: Array<Hold> = [];
-  const starts = chaptersOf(entries).map(({ ms }) => lowerBound(kept, frameAt(ms)));
+  const chapters = chaptersOf(entries);
+  const starts = chapters.map(({ ms }) => lowerBound(kept, frameAt(ms)));
   starts.forEach((start, index) => {
     const end = starts[index + 1] ?? kept.length;
-    const missing = Math.ceil((minimums[index] ?? 0) * fps) - (end - start);
+    const until = chapters[index + 1]?.ms ?? Infinity;
+    const caption = entries.findLast(({ kind, ms }) => kind === 'caption' && ms < until);
+    const read =
+      caption?.text && caption.ms >= (chapters[index]?.ms ?? 0)
+        ? lowerBound(kept, frameAt(caption.ms)) + Math.ceil(captionTime(caption) * fps)
+        : 0;
+    const missing = Math.max(start + Math.ceil((minimums[index] ?? 0) * fps), read) - end;
     if (missing > 0 && kept.length > 0) {
       holds.push({ frame: Math.max(0, end - 1), frames: missing });
     }

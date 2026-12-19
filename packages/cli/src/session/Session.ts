@@ -493,6 +493,8 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     const stopped = yield* Deferred.make<never, Aborted>();
     abort = stopped;
     rollback = entries.length;
+    // Before the flow is read, so that nobody asking how this run goes is told how the last one went.
+    status = { state: 'running', steps: [], next: null, results: [] };
     yield* Effect.raceFirst(runSteps(input, report), Deferred.await(stopped)).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {

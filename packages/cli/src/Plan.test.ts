@@ -57,6 +57,16 @@ describe('Plan', () => {
     assert.strictEqual(plan.seconds, 4);
   });
 
+  test('a step that ends before its caption can be read holds its result', () => {
+    const step = (ms: number, text: string) => [
+      { ms, kind: 'chapter' as const, text },
+      { ms, kind: 'caption' as const, text },
+    ];
+    const plan = makePlan(input(moves(30), { entries: [...step(0, 'One'), ...step(1_000, 'Two')] }));
+    assert.deepStrictEqual(plan.holds, [{ frame: 9, frames: 5 }]);
+    assert.strictEqual(plan.at(1_000), 1_500);
+  });
+
   test('fitting a length shortens or lengthens the pauses, and gets as near as they allow', () => {
     const take = input([...moves(20), ...rests(100), ...moves(20), ...rests(100)]);
     const lengthFor = (min: number, max: number) => fitPlan(take, { min, max }).seconds;

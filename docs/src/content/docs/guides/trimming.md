@@ -13,7 +13,7 @@ It writes `demo.mp4`, with chapters, and leaves the recording as it was. You can
 
 ## What it keeps
 
-Autocue looks for the frames in which the page changes. Those are kept at normal speed. A still stretch is cut down to 1.5 seconds, or as long as it takes to read the caption on screen.
+Autocue looks for the frames in which the page changes. Those are kept at normal speed. A still stretch is cut down to 1.5 seconds, or as long as it takes to read the caption on screen. A step that ends sooner than that holds its last frame, so a caption never flashes past. To hold a result for longer, set the step's [`pace`](../../reference/flow/).
 
 ```bash
 autocue trim --max-static 0.8
@@ -26,7 +26,7 @@ autocue trim --duration 60
 autocue trim --duration 45-60
 ```
 
-The first asks for at most a minute, and the second for a range. Autocue reaches it only by changing how long still stretches last. Motion is never sped up behind your back, so a demo with too much motion stays longer, and Autocue says so.
+The first asks for at most a minute, and the second for a range. Autocue reaches it only by changing how long still stretches last. Motion is never sped up behind your back, so a demo with too much motion stays longer, and one with few pauses may stay shorter. Autocue says so.
 
 To see where the time goes, without writing a video:
 

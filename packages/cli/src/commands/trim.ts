@@ -88,7 +88,11 @@ export const runTrim = Effect.fnUntraced(function* (input: TrimInput) {
   const range = Option.getOrUndefined(duration);
   if (range && (result.demo.seconds > range.max + 0.1 || result.demo.seconds < range.min - 0.1)) {
     yield* Console.error(
-      `warning: ${seconds(result.demo.seconds)} is as near to --duration as trimming pauses gets. Use \`speed\` in the flow, or fewer steps.`,
+      `warning: ${seconds(result.demo.seconds)} is as near to --duration as changing pauses gets. ${
+        result.demo.seconds > range.max
+          ? 'Use `speed` in the flow, or fewer steps'
+          : 'Give steps a longer `pace`'
+      }.`,
     );
   }
   if (input.burnCaptions && !result.demo.captions?.burned) {

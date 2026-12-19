@@ -63,7 +63,9 @@ describe('session', () => {
     assert.strictEqual(failed.code, 1);
     assert.match(failed.stdout, /✓ 1\/2 Add\n✗ 2\/2 Last/);
 
-    writeFileSync(file, flow(`demo.click({ text: 'All' })`));
+    // Slow to load, so that asking how it goes would find the last run if its result were still there.
+    const slow = 'await new Promise((resolve) => setTimeout(resolve, 1_000));\n';
+    writeFileSync(file, slow + flow(`demo.click({ text: 'All' })`));
     const carried = await ok('run');
     assert.match(carried, /✓ 2\/2 Last/);
     assert.notMatch(carried, /Add/);
