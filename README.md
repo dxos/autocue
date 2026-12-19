@@ -1,4 +1,9 @@
-# Autocue
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dxos/autocue/main/docs/src/assets/logo-dark.svg">
+    <img alt="Autocue" src="https://raw.githubusercontent.com/dxos/autocue/main/docs/src/assets/logo-light.svg" height="44">
+  </picture>
+</h1>
 
 Describe a demo of your web app, and your coding agent makes the video:
 

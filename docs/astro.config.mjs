@@ -7,6 +7,11 @@ export default defineConfig({
     starlight({
       title: 'Autocue',
       description: 'Describe a demo of your web app, and have your coding agent record it.',
+      logo: {
+        dark: './src/assets/logo-dark.svg',
+        light: './src/assets/logo-light.svg',
+        replacesTitle: true,
+      },
       customCss: ['./src/styles/custom.css'],
       components: { Footer: './src/components/Footer.astro', SiteTitle: './src/components/SiteTitle.astro' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dxos/autocue' }],
