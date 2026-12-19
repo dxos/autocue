@@ -1,19 +1,18 @@
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
-
 import type {
   LoopbackRedirectURI,
   NodeSavedSession,
   NodeSavedState,
   OAuthSession,
 } from '@atproto/oauth-client-node';
-import { Config, Console, Deferred, Effect } from 'effect';
+import { Config, Console, Deferred, Effect, FileSystem, Path, Predicate, Schema } from 'effect';
+import { HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
-import { AutocueError, fail, failedTo } from './AutocueError.ts';
+import { fail, failedTo } from './AutocueError.ts';
 import { clientMetadata, SCOPE } from './ClientMetadata.ts';
+import { configDirectory } from './Directories.ts';
 import { exec } from './Exec.ts';
+import { localPort, localServer } from './LocalServer.ts';
+import { readJson } from './Timeline.ts';
 import { COLLECTION } from './Wisp.ts';
 
 /**
@@ -21,30 +20,48 @@ import { COLLECTION } from './Wisp.ts';
  * here. What the server grants is kept in a file that only they can read.
  */
 
-type Account = { did: string; handle?: string | undefined; session: NodeSavedSession };
+/** What the OAuth library saves. Only it reads the parts. */
+const SavedSession = Schema.declare(
+  (value): value is NodeSavedSession =>
+    Predicate.hasProperty(value, 'dpopJwk') && Predicate.hasProperty(value, 'tokenSet'),
+);
+const Account = Schema.Struct({
+  did: Schema.String,
+  handle: Schema.optional(Schema.String),
+  session: SavedSession,
+});
+type Account = typeof Account.Type;
 
-const accountFile = () => {
-  const { XDG_CONFIG_HOME, APPDATA } = process.env;
-  const home = XDG_CONFIG_HOME || (process.platform === 'win32' && APPDATA) || join(homedir(), '.config');
-  return join(home, 'autocue', 'account.json');
-};
+const accountFile = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  return path.join(yield* configDirectory, 'account.json');
+});
 
-const readAccount = async (): Promise<Account | undefined> => {
-  const text = await readFile(accountFile(), 'utf8').catch(() => undefined);
-  return text === undefined ? undefined : JSON.parse(text);
-};
+const readAccount = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const file = yield* accountFile;
+  const exists = yield* fs.exists(file).pipe(Effect.mapError(failedTo('read your sign-in')));
+  return exists ? yield* readJson(Account, file) : undefined;
+});
 
-const writeAccount = async (account: Account) => {
-  const file = accountFile();
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+const writeAccount = Effect.fnUntraced(function* (account: Account) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = yield* accountFile;
   // Beside it and then renamed, so that stopping halfway cannot lose a token the server has already replaced.
   const next = `${file}.${process.pid}`;
-  await writeFile(next, JSON.stringify(account), { mode: 0o600 });
-  await chmod(next, 0o600);
-  await rename(next, file);
-};
+  yield* Effect.gen(function* () {
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true, mode: 0o700 });
+    yield* fs.writeFileString(next, JSON.stringify(account), { mode: 0o600 });
+    yield* fs.chmod(next, 0o600);
+    yield* fs.rename(next, file);
+  }).pipe(Effect.mapError(failedTo('save your sign-in')));
+});
 
-const deleteAccount = () => rm(accountFile(), { force: true });
+const deleteAccount = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.remove(yield* accountFile, { force: true }).pipe(Effect.mapError(failedTo('sign out')));
+});
 
 /** `port` is where a sign-in is being waited for. */
 const makeClient = Effect.fnUntraced(function* (port?: number) {
@@ -57,11 +74,16 @@ const makeClient = Effect.fnUntraced(function* (port?: number) {
   );
   // A directory on this computer means servers on this computer, which cannot read autocue.dev's metadata.
   const local = directory.startsWith('http://');
-  return yield* Effect.tryPromise({
-    try: async () => {
-      // Loaded here because nothing else needs it, and it is slow to load.
-      const atproto = await import('@atproto/oauth-client-node');
-      const states = new Map<string, NodeSavedState>();
+  // The library calls these itself. They are not tied to who called it, so that a token it was given is always saved.
+  const run = Effect.runPromiseWith(yield* Effect.context<FileSystem.FileSystem | Path.Path>());
+  // Loaded here because nothing else needs it, and it is slow to load.
+  const atproto = yield* Effect.tryPromise({
+    try: () => import('@atproto/oauth-client-node'),
+    catch: failedTo('set up signing in'),
+  });
+  const states = new Map<string, NodeSavedState>();
+  return yield* Effect.try({
+    try: () => {
       const metadata = local
         ? atproto.atprotoLoopbackClientMetadata(
             atproto.buildAtprotoLoopbackClientId({
@@ -81,15 +103,15 @@ const makeClient = Effect.fnUntraced(function* (port?: number) {
           del: (key) => void states.delete(key),
         },
         sessionStore: {
-          get: async (did) => {
-            const account = await readAccount();
-            return account?.did === did ? account.session : undefined;
-          },
-          set: async (did, session) => {
-            const account = await readAccount();
-            await writeAccount({ did, handle: account?.did === did ? account.handle : undefined, session });
-          },
-          del: deleteAccount,
+          get: (did) =>
+            run(Effect.map(readAccount, (account) => (account?.did === did ? account.session : undefined))),
+          set: (did, session) =>
+            run(
+              Effect.flatMap(readAccount, (account) =>
+                writeAccount({ did, handle: account?.did === did ? account.handle : undefined, session }),
+              ),
+            ),
+          del: () => run(deleteAccount),
         },
       });
     },
@@ -100,35 +122,27 @@ const makeClient = Effect.fnUntraced(function* (port?: number) {
 const page = (text: string) =>
   `<!doctype html><meta charset="utf-8"><title>Autocue</title><style>:root{color-scheme:light dark}body{font:1.1rem system-ui;display:grid;place-items:center;min-height:90vh}</style><p>${text}</p>`;
 
-type Callback = { params: URLSearchParams; answer: (text: string) => void };
-
-/** Waits on this computer for the browser to come back from the account's server. */
+/** Waits on this computer for the browser to come back from the account's server, and shows it `reply`. */
 const listen = Effect.gen(function* () {
-  const callback = yield* Deferred.make<Callback>();
-  const server = yield* Effect.acquireRelease(
-    Effect.callback<ReturnType<typeof createServer>, AutocueError>((resume) => {
-      const server = createServer((request, response) => {
-        const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-        if (url.pathname !== '/callback') {
-          response.writeHead(404).end();
-          return;
-        }
-        const answer = (text: string) =>
-          response
-            .writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' })
-            .end(page(text));
-        Effect.runSync(Deferred.succeed(callback, { params: url.searchParams, answer }));
-      });
-      server.once('error', (error) => resume(Effect.fail(failedTo('wait for the browser')(error))));
-      server.listen(0, '127.0.0.1', () => resume(Effect.succeed(server)));
-    }),
-    (server) => Effect.sync(() => server.close()),
-  );
-  const address = server.address();
-  if (typeof address !== 'object' || !address) {
-    return yield* fail('could not wait for the browser');
-  }
-  return { port: address.port, callback: Deferred.await(callback) };
+  const callback = yield* Deferred.make<URLSearchParams>();
+  const reply = yield* Deferred.make<string>();
+  const answer = Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (url.pathname !== '/callback') {
+      return HttpServerResponse.empty({ status: 404 });
+    }
+    yield* Deferred.succeed(callback, url.searchParams);
+    return HttpServerResponse.html(page(yield* Deferred.await(reply))).pipe(
+      HttpServerResponse.setHeader('connection', 'close'),
+    );
+  });
+  yield* HttpServer.serveEffect(Effect.interruptible(answer));
+  return {
+    port: yield* localPort,
+    callback: Deferred.await(callback),
+    reply: (text: string) => Deferred.succeed(reply, text),
+  };
 });
 
 const openBrowser = (url: string) => {
@@ -156,65 +170,67 @@ export const grants = (scope: string, action: 'create' | 'delete') => {
   );
 };
 
-export const allows = async (session: OAuthSession, action: 'create' | 'delete') =>
-  grants((await session.getTokenInfo(false)).scope, action);
+export const allows = (session: OAuthSession, action: 'create' | 'delete') =>
+  Effect.tryPromise({
+    try: () => session.getTokenInfo(false),
+    catch: failedTo('see what your sign-in allows'),
+  }).pipe(Effect.map(({ scope }) => grants(scope, action)));
 
 const name = ({ did, handle }: { did: string; handle?: string | undefined }) => handle ?? did;
 
-export const login = Effect.fn('login')(function* (options: { account: string; browser: boolean }) {
-  const { port, callback } = yield* listen;
-  const client = yield* makeClient(port);
-  const account = options.account.replace(/^@/, '');
-  const url = yield* Effect.tryPromise({
-    try: (signal) => client.authorize(account, { scope: SCOPE, signal }),
-    catch: failedTo(`sign in as ${account}`),
-  });
-  yield* Console.error(`Sign in on your account's own page:\n${url}`);
-  if (options.browser) {
-    yield* openBrowser(url.href);
-  }
-  const { params, answer } = yield* callback.pipe(
-    Effect.timeoutOrElse({
-      duration: '10 minutes',
-      orElse: () => Effect.fail(fail('nobody signed in within 10 minutes')),
-    }),
-  );
-  return yield* Effect.tryPromise({
-    try: async () => {
-      const { session } = await client.callback(params);
-      if (!(await allows(session, 'delete'))) {
-        await session.signOut();
-        throw new Error(`the server did not allow autocue to write ${COLLECTION} records`);
+export const login = Effect.fn('login')(
+  function* (options: { account: string; browser: boolean }) {
+    const { port, callback, reply } = yield* listen;
+    const client = yield* makeClient(port);
+    const account = options.account.replace(/^@/, '');
+    const attempt = <A>(run: (signal: AbortSignal) => Promise<A>) =>
+      Effect.tryPromise({ try: run, catch: failedTo(`sign in as ${account}`) });
+    const url = yield* attempt((signal) => client.authorize(account, { scope: SCOPE, signal }));
+    yield* Console.error(`Sign in on your account's own page:\n${url}`);
+    if (options.browser) {
+      yield* openBrowser(url.href);
+    }
+    const params = yield* callback.pipe(
+      Effect.timeoutOrElse({
+        duration: '10 minutes',
+        orElse: () => Effect.fail(fail('nobody signed in within 10 minutes')),
+      }),
+    );
+    return yield* Effect.gen(function* () {
+      if (params.get('error') === 'access_denied') {
+        return yield* fail('the sign-in was declined');
       }
-      const { handle } = await client.identityResolver.resolve(session.did);
-      const saved = await readAccount();
+      const { session } = yield* attempt(() => client.callback(params));
+      if (!(yield* allows(session, 'delete'))) {
+        yield* Effect.ignore(attempt(() => session.signOut()));
+        return yield* fail(
+          `could not sign in as ${account}: the server did not allow autocue to write ${COLLECTION} records`,
+        );
+      }
+      const { handle } = yield* attempt(() => client.identityResolver.resolve(session.did));
+      const saved = yield* readAccount;
       if (!saved) {
-        throw new Error('the session was not saved');
+        return yield* fail(`could not sign in as ${account}: the session was not saved`);
       }
       const known: string | undefined = handle === 'handle.invalid' ? undefined : handle;
-      await writeAccount({ ...saved, handle: known });
+      yield* writeAccount({ ...saved, handle: known });
       const did: string = session.did;
       return { did, handle: known };
-    },
-    catch: (cause) =>
-      params.get('error') === 'access_denied'
-        ? fail('the sign-in was declined')
-        : failedTo(`sign in as ${account}`)(cause),
-  }).pipe(
-    Effect.tap((account) =>
-      Effect.sync(() => answer(`Signed in as ${name(account)}. You can close this page.`)),
-    ),
-    Effect.tapError(() => Effect.sync(() => answer('Autocue could not sign in. The terminal says why.'))),
-  );
-}, Effect.scoped);
-
-const saved = Effect.tryPromise({ try: readAccount, catch: failedTo('read your sign-in') });
+    }).pipe(
+      Effect.tap((account) => reply(`Signed in as ${name(account)}. You can close this page.`)),
+      Effect.tapError(() => reply('Autocue could not sign in. The terminal says why.')),
+    );
+  },
+  Effect.scoped,
+  Effect.provide(localServer),
+  Effect.catchTag('ServeError', (error) => Effect.fail(failedTo('wait for the browser')(error.cause))),
+);
 
 export type SignedIn = { did: string; name: string; session: OAuthSession };
 
 /** The account that `login` left, with its tokens renewed if they were old. */
 export const signedIn = Effect.gen(function* () {
-  const account = yield* saved;
+  const account = yield* readAccount;
   if (!account) {
     return yield* fail('sign in first: autocue login <your handle>');
   }
@@ -232,12 +248,12 @@ export const signedIn = Effect.gen(function* () {
 
 /** Forgets the account here, and asks its server to end the session. */
 export const logout = Effect.gen(function* () {
-  const account = yield* saved;
+  const account = yield* readAccount;
   if (!account) {
     return undefined;
   }
   const client = yield* makeClient();
   yield* Effect.tryPromise(() => client.revoke(account.did)).pipe(Effect.ignore);
-  yield* Effect.tryPromise({ try: deleteAccount, catch: failedTo('sign out') });
+  yield* deleteAccount;
   return name(account);
 });

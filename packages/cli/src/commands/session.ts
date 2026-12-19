@@ -1,17 +1,18 @@
-import { spawn } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
-import { homedir } from 'node:os';
 
-import { Console, Deferred, Effect, FileSystem, Option, Path, Schedule } from 'effect';
+import { Console, Effect, FileSystem, Option, Path, Schedule } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 
 import { fail, failedTo } from '../AutocueError.ts';
 import { serveApp } from '../DevServer.ts';
+import { stateDirectory } from '../Directories.ts';
 import { loadFlow } from '../Flow.ts';
+import { localServer } from '../LocalServer.ts';
 import { isAnswering, isOpen, send, sendFor } from '../session/Client.ts';
 import { Inputs, isOpName, parseAssignments, RunStatus, type StepResult, Take } from '../session/Ops.ts';
 import { resolveOptions } from '../session/Options.ts';
-import { serverLayer, serveSession } from '../session/Server.ts';
+import { serveSession } from '../session/Server.ts';
 import { makeSession } from '../session/Session.ts';
 import { headed, keepBoot, optionalPath, print, profile, root, seconds, settings, theme } from './shared.ts';
 
@@ -82,7 +83,7 @@ export const open = Command.make(
       keepBoot: input.keepBoot,
       profile:
         (yield* optionalPath(input.profile)) ??
-        (input.manual ? path.join(stateDirectory(), 'profile') : undefined),
+        (input.manual ? path.join(yield* stateDirectory, 'profile') : undefined),
       ...Option.match(input.url, { onNone: () => ({}), onSome: (url) => ({ url }) }),
       ...Option.match(input.theme, { onNone: () => ({}), onSome: (theme) => ({ theme }) }),
     });
@@ -103,7 +104,7 @@ export const open = Command.make(
           ),
         ),
       );
-    }).pipe(Effect.scoped, Effect.provide(serverLayer));
+    }).pipe(Effect.scoped, Effect.provide(localServer));
   }),
 ).pipe(
   Command.withDescription('Start a session: a browser that records while you drive it'),
@@ -117,47 +118,42 @@ export const open = Command.make(
   ]),
 );
 
-const stateDirectory = () => `${process.env['XDG_STATE_HOME'] ?? `${homedir()}/.local/state`}/autocue`;
-
 /** Runs this same command again with `--foreground`, on its own, and waits until its session answers. */
 const detach = Effect.fnUntraced(function* (out: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   yield* fs.makeDirectory(out, { recursive: true }).pipe(Effect.mapError(failedTo(`make ${out}`)));
   const log = path.join(out, 'session.log');
-  const exited = yield* Deferred.make<never, ReturnType<typeof fail>>();
-  // Node's own `spawn`: the child writes to a file it inherits, and so outlives this process.
-  const child = yield* Effect.try({
-    try: () => {
-      const file = openSync(log, 'w');
-      const child = spawn(process.execPath, [...process.argv.slice(1), '--foreground'], {
+  // A file and not a pipe, which would break when this process ends and the session goes on.
+  const descriptor = yield* Effect.acquireRelease(
+    Effect.try({ try: () => openSync(log, 'w'), catch: failedTo(`write ${log}`) }),
+    (descriptor) => Effect.sync(() => closeSync(descriptor)),
+  );
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const child = yield* spawner
+    .spawn(
+      ChildProcess.make(process.execPath, [...process.argv.slice(1), '--foreground'], {
         detached: true,
-        stdio: ['ignore', file, file],
-      });
-      closeSync(file);
-      return child;
-    },
-    catch: failedTo('start the session'),
-  });
-  child.once('exit', () => {
-    const output = fs.readFileString(log).pipe(Effect.orElseSucceed(() => ''));
-    Effect.runFork(
-      Effect.flatMap(output, (text) =>
-        // This process adds the heading again.
-        Deferred.fail(
-          exited,
-          fail(text.trim().replace(/^ERROR\s+/, '') || 'the session ended as it started'),
-        ),
-      ),
-    );
-  });
+        stdin: 'ignore',
+        stdout: descriptor,
+        stderr: descriptor,
+      }),
+    )
+    .pipe(Effect.mapError(failedTo('start the session')));
+  const exited = Effect.exit(child.exitCode).pipe(
+    Effect.andThen(fs.readFileString(log).pipe(Effect.orElseSucceed(() => ''))),
+    Effect.flatMap((text) =>
+      // This process adds the heading again.
+      Effect.fail(fail(text.trim().replace(/^ERROR\s+/, '') || 'the session ended as it started')),
+    ),
+  );
   const answering = isAnswering(out).pipe(
     Effect.repeat({ schedule: Schedule.spaced('200 millis'), until: (open) => open }),
   );
-  yield* Effect.raceFirst(answering, Deferred.await(exited));
-  child.removeAllListeners();
-  child.unref();
-});
+  yield* Effect.raceFirst(answering, exited);
+  // From here on it is left running. Before, it ends with this process.
+  yield* child.unref.pipe(Effect.mapError(failedTo('leave the session running')));
+}, Effect.scoped);
 
 const assignments = Argument.String('input').pipe(
   Argument.withDescription('key=value pairs, or one JSON object'),
@@ -177,11 +173,8 @@ export const perform = Command.make(
     if (!isOpName(op)) {
       return yield* fail(`there is no op ${op}. Ops are ${Object.keys(Inputs).toSorted().join(', ')}.`);
     }
-    const parsed = parseAssignments(op, input);
-    if ('problem' in parsed) {
-      return yield* fail(parsed.problem);
-    }
-    yield* Console.log(JSON.stringify({ ok: true, ...Object(yield* send(out, op, parsed.input)) }));
+    const parsed = yield* Effect.fromResult(parseAssignments(op, input));
+    yield* Console.log(JSON.stringify({ ok: true, ...Object(yield* send(out, op, parsed)) }));
   }),
 ).pipe(
   Command.withDescription('Make one gesture in the open session'),

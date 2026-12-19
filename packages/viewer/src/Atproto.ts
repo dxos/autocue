@@ -8,42 +8,63 @@ import {
   WellKnownHandleResolver,
 } from '@atcute/identity-resolver';
 import { isActorIdentifier } from '@atcute/lexicons/syntax';
-import { Schema } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
 
 import { type Blob, COLLECTION, Site } from '../../cli/src/Wisp.ts';
 
 /** Reads public records and files from the server of whoever published them. */
 
-export class NotFound extends Error {}
+/** There is nothing to show, and why. */
+export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', { message: Schema.String }) {}
+/** The server that keeps a demo did not give it. */
+export class Unanswered extends Schema.TaggedError<Unanswered>()('Unanswered', { message: Schema.String }) {}
 
-export type Publisher = { did: string; handle: string; pds: string };
+export const notFound = (message: string) => new NotFound({ message });
+export const unanswered = (cause: unknown) =>
+  new Unanswered({ message: cause instanceof Error ? cause.message : String(cause) });
 
-const TIMEOUT = 10_000;
+export const Publisher = Schema.Struct({ did: Schema.String, handle: Schema.String, pds: Schema.String });
+export type Publisher = typeof Publisher.Type;
+
+const TIMEOUT = '10 seconds';
 const MAX_JSON = 4_000_000;
 
+/** `fetch` itself rather than Effect's client: the runtime can then pass a video on without this Worker touching it. */
+const get = (url: string) =>
+  Effect.tryPromise({ try: (signal) => fetch(url, { signal }), catch: unanswered }).pipe(
+    Effect.timeoutOrElse({
+      duration: TIMEOUT,
+      orElse: () => Effect.fail(unanswered(`${new URL(url).origin} did not answer`)),
+    }),
+  );
+
 /** Reads a whole reply, unless it is longer than any that autocue writes. */
-export const readText = async (response: Response, limit = MAX_JSON) => {
-  const { body } = response;
+export const readText = Effect.fnUntraced(function* ({ body }: Response) {
   if (!body) {
     return '';
   }
-  const decoder = new TextDecoder();
-  let text = '';
   let size = 0;
-  for await (const chunk of body) {
-    size += chunk.byteLength;
-    if (size > limit) {
-      throw new NotFound('it is too large');
-    }
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text + decoder.decode();
-};
+  return yield* Stream.fromReadableStream<Uint8Array, Unanswered>({
+    evaluate: () => body,
+    onError: unanswered,
+  }).pipe(
+    Stream.tap((chunk) => {
+      size += chunk.byteLength;
+      return size > MAX_JSON ? Effect.fail(notFound('it is too large')) : Effect.void;
+    }),
+    Stream.decodeText,
+    Stream.mkString,
+    Effect.timeoutOrElse({
+      duration: TIMEOUT,
+      orElse: () => Effect.fail(unanswered('the reply took too long')),
+    }),
+  );
+});
 
 /** Finds the account by handle or DID, and checks that each names the other. */
-export const findPublisher = async (actor: string, plcUrl: string): Promise<Publisher> => {
+export const findPublisher = Effect.fn('findPublisher')(function* (actor: string, plcUrl: string) {
   if (!isActorIdentifier(actor)) {
-    throw new NotFound(`${actor} is not a handle`);
+    return yield* notFound(`${actor} is not a handle`);
   }
   const resolver = new LocalActorResolver({
     handleResolver: new CompositeHandleResolver({
@@ -56,46 +77,39 @@ export const findPublisher = async (actor: string, plcUrl: string): Promise<Publ
       methods: { plc: new PlcDidDocumentResolver({ apiUrl: plcUrl }), web: new WebDidDocumentResolver() },
     }),
   });
-  const { did, handle, pds } = await resolver
-    .resolve(actor, { signal: AbortSignal.timeout(TIMEOUT) })
-    .catch(() => {
-      throw new NotFound(`there is no account ${actor}`);
-    });
+  const { did, handle, pds } = yield* Effect.tryPromise((signal) => resolver.resolve(actor, { signal })).pipe(
+    Effect.timeout(TIMEOUT),
+    Effect.mapError(() => notFound(`there is no account ${actor}`)),
+  );
   const { protocol, origin } = new URL(pds);
   // Only a directory on this computer, in a test, may point at a server without TLS.
   if (protocol !== 'https:' && !plcUrl.startsWith('http://')) {
-    throw new NotFound(`the server of ${actor} is not secure`);
+    return yield* notFound(`the server of ${actor} is not secure`);
   }
-  return { did, handle, pds: origin };
-};
+  const publisher: Publisher = { did, handle, pds: origin };
+  return publisher;
+});
 
-const Record = Schema.Struct({ value: Site });
+const Record = Schema.fromJsonString(Schema.Struct({ value: Site }));
 
-export const readSite = async ({ did, pds }: Publisher, name: string): Promise<Site> => {
+export const readSite = Effect.fn('readSite')(function* ({ did, pds }: Publisher, name: string) {
   const query = new URLSearchParams({ repo: did, collection: COLLECTION, rkey: name });
-  const response = await fetch(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`, {
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
+  const response = yield* get(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
   // A server answers 400 for a record that is not there.
   if (response.status === 400 || response.status === 404) {
-    throw new NotFound(`there is no demo named ${name}`);
+    return yield* notFound(`there is no demo named ${name}`);
   }
   if (!response.ok) {
-    throw new Error(`${pds} answered ${response.status}`);
+    return yield* unanswered(`${pds} answered ${response.status}`);
   }
-  const body = JSON.parse(await readText(response));
-  try {
-    return Schema.decodeUnknownSync(Record)(body).value;
-  } catch {
-    throw new NotFound(`${name} is not a demo`);
-  }
-};
+  const { value } = yield* Schema.decodeUnknownEffect(Record)(yield* readText(response)).pipe(
+    Effect.mapError(() => notFound(`${name} is not a demo`)),
+  );
+  return value;
+});
 
-export const readBlob = async ({ did, pds }: Publisher, { ref }: Blob): Promise<Response> => {
+export const readBlob = Effect.fn('readBlob')(function* ({ did, pds }: Publisher, { ref }: Blob) {
   const query = new URLSearchParams({ did, cid: ref.$link });
-  const response = await fetch(`${pds}/xrpc/com.atproto.sync.getBlob?${query}`);
-  if (!response.ok) {
-    throw new Error(`${pds} answered ${response.status} for a file`);
-  }
-  return response;
-};
+  const response = yield* get(`${pds}/xrpc/com.atproto.sync.getBlob?${query}`);
+  return response.ok ? response : yield* unanswered(`${pds} answered ${response.status} for a file`);
+});

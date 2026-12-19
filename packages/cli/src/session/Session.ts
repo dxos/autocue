@@ -1,4 +1,4 @@
-import { Data, Deferred, Effect, FileSystem, Path, Schema } from 'effect';
+import { Clock, Data, Deferred, Effect, FileSystem, Path, Schema } from 'effect';
 import { ChildProcessSpawner } from 'effect/process';
 
 import { AutocueError, fail, failedTo } from '../AutocueError.ts';
@@ -8,7 +8,7 @@ import { type Flow, findStep, loadFlow, peerKey, type Peer, type Step, type Step
 import { readCheckout } from '../Git.ts';
 import type { Recording } from '../Manifest.ts';
 import { type Entry, type Pause, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
-import { VERSION } from '../Version.ts';
+import { version } from '../Version.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
 import {
   type ControlInput,
@@ -76,9 +76,12 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   const actors = [first, ...others];
   const together = others.length > 0;
 
+  const clock = yield* Clock.Clock;
+  const time = () => clock.currentTimeMillisUnsafe();
+
   let inFlight = 0;
-  let lastOpAt = Date.now();
-  const idle = () => inFlight === 0 && Date.now() - lastOpAt > options.idleTimeout;
+  let lastOpAt = time();
+  const idle = () => inFlight === 0 && time() - lastOpAt > options.idleTimeout;
   const busy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
       Effect.sync(() => inFlight++),
@@ -86,16 +89,16 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       () =>
         Effect.sync(() => {
           inFlight--;
-          lastOpAt = Date.now();
+          lastOpAt = time();
         }),
     );
 
   /** The first frame of the recording. Every recorder is cut at the same instant, so their videos line up. */
-  let started = Date.now();
+  let started = time();
   let entries: Array<Entry> = [];
   let speed: Array<SpeedChange> = [];
   let pauses: Array<Pause> = [];
-  const now = () => Date.now() - started;
+  const now = () => time() - started;
 
   const startRecorderFor = (actor: Actor) =>
     startRecorder(actor.page, started, {
@@ -128,8 +131,11 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
         yield* actor.flush;
       }),
     );
-    started = Date.now();
-    recorders.forEach(({ recorder }) => recorder.cut(started));
+    started = time();
+    yield* Effect.forEach(recorders, ({ recorder }) => recorder.cut(started), {
+      concurrency: 'unbounded',
+      discard: true,
+    });
     entries = [];
     speed = [];
     pauses = [];
@@ -537,8 +543,8 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     const checkout = yield* readCheckout(directory);
     const details = Object.entries(inspected).filter(([, value]) => value !== undefined && value !== null);
     const recording: Recording = {
-      at: new Date().toISOString(),
-      autocue: VERSION,
+      at: new Date(time()).toISOString(),
+      autocue: yield* version,
       url: page.url(),
       browser: `Chromium ${first.context.browser()?.version() ?? ''}`.trim(),
       platform: `${process.platform} ${process.arch}`,
@@ -568,7 +574,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       return none;
     }
     const recording = yield* describe;
-    const at = Date.now();
+    const at = time();
     const video = path.join(options.out, 'session.webm');
     const recorded = yield* Effect.forEach(
       recorders,

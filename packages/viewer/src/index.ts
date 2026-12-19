@@ -1,10 +1,11 @@
-import { Schema } from 'effect';
+import { Cause, Context, Effect, Schema } from 'effect';
 
 import { bundleFiles, Manifest } from '../../cli/src/Manifest.ts';
 import { renderPage } from '../../cli/src/Page.ts';
-import { type Blob, Site, siteFiles } from '../../cli/src/Wisp.ts';
+import { Site, siteFiles } from '../../cli/src/Wisp.ts';
 import template from '../../player/dist/index.html';
-import { findPublisher, NotFound, type Publisher, readBlob, readSite, readText } from './Atproto.ts';
+import { findPublisher, notFound, Publisher, readSite, readText } from './Atproto.ts';
+import { getBlob, remember } from './Cache.ts';
 
 /**
  * Shows the demos people publish with `autocue publish`, at `/<handle>/<name>/`. Anyone can publish anything, so none of
@@ -12,11 +13,12 @@ import { findPublisher, NotFound, type Publisher, readBlob, readSite, readText }
  * manifest names it, as a type that a browser does not run.
  */
 
-type Env = {
+type Bindings = {
   PLC_URL: string;
   BLOCKED: ReadonlyArray<string>;
   LIMITER: RateLimit;
 };
+class Env extends Context.Service<Env, Bindings>()('autocue/viewer/Env') {}
 
 const GUIDE = 'https://autocue.dev/start/publish/';
 
@@ -35,14 +37,15 @@ const COMMON = {
   'x-robots-tag': 'noindex',
 };
 
+const hash = (script: string) =>
+  Effect.promise(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(script))).pipe(
+    Effect.map((digest) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`),
+  );
+
 /** Runs the scripts of our own page and nothing else, whatever the manifest says. */
-const makePolicy = async () => {
-  const hash = async (script: string) => {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script));
-    return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
-  };
-  const scripts = [...template.matchAll(/<script(?! type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)];
-  const hashes = await Promise.all(scripts.map(([, script = '']) => hash(script)));
+const makePolicy = Effect.gen(function* () {
+  const scripts = template.matchAll(/<script(?! type="application\/json")[^>]*>([\s\S]*?)<\/script>/g);
+  const hashes = yield* Effect.forEach(scripts, ([, script = '']) => hash(script));
   return [
     "default-src 'none'",
     `script-src ${hashes.join(' ')}`,
@@ -53,101 +56,53 @@ const makePolicy = async () => {
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
-};
-// Made once, on the first request, as a Worker may not hash before one.
-let policy: Promise<string> | undefined;
-
-/** Where the cache keeps things. Cloudflare asks for a host of one's own, and nothing is published under this path. */
-const CACHE = 'https://demo.autocue.dev/.cache';
-
-/** Keeps the answer to a question for a while, so that a page and its files ask it once. */
-const remember = async <T>(
-  key: string,
-  seconds: number,
-  ask: () => Promise<T>,
-  parse: (json: string) => T,
-) => {
-  const address = `${CACHE}/${key}`;
-  const kept = await caches.default.match(address);
-  if (kept) {
-    return parse(await kept.text());
-  }
-  const answer = await ask();
-  await caches.default.put(
-    address,
-    new Response(JSON.stringify(answer), { headers: { 'cache-control': `public, max-age=${seconds}` } }),
-  );
-  return answer;
-};
-
-const decodeSite = Schema.decodeUnknownSync(Schema.fromJsonString(Site));
-const decodeManifest = Schema.decodeUnknownSync(Schema.fromJsonString(Manifest));
+});
+// The text is kept, and not the work of making it: a Worker may not wait for what another request started.
+let made: string | undefined;
+const policy = Effect.suspend(() =>
+  made === undefined
+    ? Effect.tap(makePolicy, (text) =>
+        Effect.sync(() => {
+          made = text;
+        }),
+      )
+    : Effect.succeed(made),
+);
 
 const PUBLISHER_SECONDS = 300;
 const SITE_SECONDS = 30;
 
-const findDemo = async (actor: string, name: string, env: Env) => {
-  const publisher = await remember<Publisher>(
+const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
+
+const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
+  const env = yield* Env;
+  const publisher = yield* remember(
     `publisher/${encodeURIComponent(actor)}`,
     PUBLISHER_SECONDS,
-    () => findPublisher(actor, env.PLC_URL),
-    JSON.parse,
+    Publisher,
+    findPublisher(actor, env.PLC_URL),
   );
   if (env.BLOCKED.includes(publisher.did)) {
-    throw new NotFound('this account is not shown here');
+    return yield* notFound('this account is not shown here');
   }
-  const site = await remember(
+  const site = yield* remember(
     `site/${publisher.did}/${encodeURIComponent(name)}`,
     SITE_SECONDS,
-    () => readSite(publisher, name),
-    decodeSite,
+    Site,
+    readSite(publisher, name),
   );
   const files = siteFiles(site);
   const entry = files.get('autocue.json');
   if (!entry) {
-    throw new NotFound(`${name} is not a demo`);
+    return yield* notFound(`${name} is not a demo`);
   }
-  const text = await readText(await getBlob(publisher, entry.blob, new Headers()));
-  try {
-    return { publisher, files, manifest: decodeManifest(text) };
-  } catch {
-    throw new NotFound(`${name} is not a demo that this site can read`);
-  }
-};
-
-/** A published file, or the part of it that `headers` ask for. Safari plays a video only from a server that has parts. */
-const getBlob = async (publisher: Publisher, blob: Blob, headers: Headers): Promise<Response> => {
-  // By account as well: the bytes are what that account's server says they are.
-  const address = `${CACHE}/blob/${publisher.did}/${blob.ref.$link}`;
-  const wanted = new Headers();
-  for (const name of ['if-none-match', 'range']) {
-    const value = headers.get(name);
-    if (value) {
-      wanted.set(name, value);
-    }
-  }
-  const find = () => caches.default.match(new Request(address, { headers: wanted }));
-  const fetched = async () => {
-    const { body } = await readBlob(publisher, blob);
-    // The cache can give parts only of a file whose length it knows.
-    const { readable, writable } = new FixedLengthStream(blob.size);
-    // A failure reaches whoever reads the other end.
-    (body ? body.pipeTo(writable) : writable.close()).catch(() => {});
-    return new Response(readable, {
-      headers: {
-        'cache-control': 'public, max-age=31536000, immutable',
-        'content-length': String(blob.size),
-        etag: `"${blob.ref.$link}"`,
-      },
-    });
-  };
-  const kept = await find();
-  if (kept) {
-    return kept;
-  }
-  await caches.default.put(address, await fetched());
-  return (await find()) ?? fetched();
-};
+  const manifest = yield* decodeManifest(yield* readText(yield* getBlob(publisher, entry.blob))).pipe(
+    Effect.catchTag('SchemaError', () =>
+      Effect.fail(notFound(`${name} is not a demo that this site can read`)),
+    ),
+  );
+  return { publisher, files, manifest };
+});
 
 const message = (status: number, text: string) =>
   new Response(
@@ -162,7 +117,7 @@ const message = (status: number, text: string) =>
     },
   );
 
-const show = async (request: Request, env: Env): Promise<Response> => {
+const show = Effect.fn('show')(function* (request: Request) {
   const url = new URL(request.url);
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('only GET and HEAD', { status: 405, headers: { allow: 'GET, HEAD' } });
@@ -170,14 +125,17 @@ const show = async (request: Request, env: Env): Promise<Response> => {
   if (url.pathname === '/') {
     return Response.redirect(GUIDE, 302);
   }
-  const [actor = '', name = '', ...rest] = decodeURIComponent(url.pathname.slice(1)).split('/');
+  const [actor = '', name = '', ...rest] = yield* Effect.try({
+    try: () => decodeURIComponent(url.pathname.slice(1)).split('/'),
+    catch: () => notFound('the address is not one that a browser makes'),
+  });
   if (!actor || !name) {
-    throw new NotFound('there is no demo at this address');
+    return yield* notFound('there is no demo at this address');
   }
   if (rest.length === 0) {
     return Response.redirect(`${url.origin}/${encodeURIComponent(actor)}/${encodeURIComponent(name)}/`, 301);
   }
-  const { publisher, files, manifest } = await findDemo(actor.toLowerCase(), name, env);
+  const { publisher, files, manifest } = yield* findDemo(actor.toLowerCase(), name);
   const file = rest.join('/');
   if (file === '') {
     const address = `${url.origin}/${publisher.did === actor ? actor : publisher.handle}/${name}/`;
@@ -191,16 +149,16 @@ const show = async (request: Request, env: Env): Promise<Response> => {
       headers: {
         ...COMMON,
         'cache-control': 'no-cache',
-        'content-security-policy': await (policy ??= makePolicy()),
+        'content-security-policy': yield* policy,
         'content-type': 'text/html; charset=utf-8',
       },
     });
   }
   const node = bundleFiles(manifest).includes(file) ? files.get(file) : undefined;
   if (!node) {
-    throw new NotFound('there is no such file in this demo');
+    return yield* notFound('there is no such file in this demo');
   }
-  const found = await getBlob(publisher, node.blob, request.headers);
+  const found = yield* getBlob(publisher, node.blob, request.headers);
   const headers = new Headers(found.headers);
   for (const [key, value] of Object.entries(COMMON)) {
     headers.set(key, value);
@@ -211,24 +169,27 @@ const show = async (request: Request, env: Env): Promise<Response> => {
   headers.set('content-security-policy', "default-src 'none'; sandbox");
   headers.set('content-type', typeOf(file));
   return new Response(found.body, { status: found.status, headers });
-};
+});
 
 const escapeText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-export default {
-  fetch: async (request, env) => {
-    const { success } = await env.LIMITER.limit({ key: request.headers.get('cf-connecting-ip') ?? '' });
-    if (!success) {
-      return message(429, 'Too many requests. Try again in a minute.');
-    }
-    try {
-      return await show(request, env);
-    } catch (error) {
-      if (error instanceof NotFound || error instanceof URIError) {
-        return message(404, `Nothing to show: ${escapeText(error.message)}.`);
-      }
-      console.error(error);
-      return message(502, 'The server that keeps this demo did not answer. Try again in a moment.');
-    }
+const handle = Effect.fn('handle')(
+  function* (request: Request) {
+    const { LIMITER } = yield* Env;
+    const key = request.headers.get('cf-connecting-ip') ?? '';
+    const { success } = yield* Effect.promise(() => LIMITER.limit({ key }));
+    return success ? yield* show(request) : message(429, 'Too many requests. Try again in a minute.');
   },
-} satisfies ExportedHandler<Env>;
+  Effect.catchTag('NotFound', (error) =>
+    Effect.succeed(message(404, `Nothing to show: ${escapeText(error.message)}.`)),
+  ),
+  Effect.catchCause((cause) =>
+    Effect.logError(Cause.pretty(cause)).pipe(
+      Effect.as(message(502, 'The server that keeps this demo did not answer. Try again in a moment.')),
+    ),
+  ),
+);
+
+export default {
+  fetch: (request, env) => handle(request).pipe(Effect.provideService(Env, env), Effect.runPromise),
+} satisfies ExportedHandler<Bindings>;

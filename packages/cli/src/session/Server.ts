@@ -1,11 +1,10 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { createServer } from 'node:http';
 
-import { NodeHttpServer } from '@effect/platform-node';
 import { ByteSize, Deferred, Effect, FileSystem, Path, Schema } from 'effect';
 import { HttpIncomingMessage, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 
 import { AutocueError, fail, failedTo } from '../AutocueError.ts';
+import { localPort } from '../LocalServer.ts';
 import { writeJson } from '../Timeline.ts';
 import {
   type ControlInput,
@@ -40,7 +39,7 @@ const matches = (given: string | undefined, token: string) =>
 export const serveSession = Effect.fn('serveSession')(function* (session: Session, out: string) {
   const fs = yield* FileSystem.FileSystem;
   const scope = yield* Effect.scope;
-  const token = randomUUID();
+  const token = yield* Effect.sync(() => randomUUID());
   const stopped = yield* Deferred.make<Take>();
 
   const controls: {
@@ -104,13 +103,8 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
     return result;
   }).pipe(Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.kibibytes(64)));
 
-  const server = yield* HttpServer.HttpServer;
   yield* HttpServer.serveEffect(answer);
-  const { address } = server;
-  if (address._tag === 'UnixPathAddress') {
-    return yield* fail('the session server has no port');
-  }
-  const url = `http://127.0.0.1:${address.port}`;
+  const url = `http://127.0.0.1:${yield* localPort}`;
   const file = yield* sessionFile(out);
   yield* Effect.acquireRelease(
     // Empty with its permissions first, so the token is never in a file others can read. Then renamed, so a command
@@ -125,10 +119,4 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
     () => Effect.ignore(fs.remove(file)),
   );
   return { url, stopped: Deferred.await(stopped) };
-});
-
-export const serverLayer = NodeHttpServer.layerServer(() => createServer(), {
-  host: '127.0.0.1',
-  port: 0,
-  gracefulShutdownTimeout: '2 seconds',
 });

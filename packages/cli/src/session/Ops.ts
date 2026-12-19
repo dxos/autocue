@@ -1,4 +1,6 @@
-import { Schema } from 'effect';
+import { Result, Schema } from 'effect';
+
+import { type AutocueError, fail, failedTo } from '../AutocueError.ts';
 
 const optional = Schema.optionalKey;
 
@@ -163,45 +165,40 @@ export type Take = typeof Take.Type;
 export const parseAssignments = (
   name: OpName | ControlName,
   words: ReadonlyArray<string>,
-): { input: Record<string, unknown> } | { problem: string } => {
-  const only = words[0];
-  if (words.length === 1 && only?.startsWith('{')) {
-    try {
-      const parsed: unknown = JSON.parse(only);
-      return typeof parsed === 'object' && parsed !== null
-        ? { input: { ...parsed } }
-        : { problem: 'not an object' };
-    } catch (error) {
-      return { problem: `not valid JSON: ${error instanceof Error ? error.message : error}` };
+): Result.Result<Record<string, unknown>, AutocueError> =>
+  Result.gen(function* () {
+    const only = words[0];
+    if (words.length === 1 && only?.startsWith('{')) {
+      return yield* parseObject(only).pipe(Result.mapError(failedTo('read the input')));
     }
-  }
-  const fields: Record<string, Schema.Constraint> = isOpName(name)
-    ? Inputs[name].fields
-    : Controls[name].fields;
-  const input: Record<string, unknown> = {};
-  for (const word of words) {
-    const at = word.indexOf('=');
-    if (at < 1) {
-      return { problem: `${word} is not key=value` };
+    const fields: Record<string, Schema.Constraint> = isOpName(name)
+      ? Inputs[name].fields
+      : Controls[name].fields;
+    const input: Record<string, unknown> = {};
+    for (const word of words) {
+      const at = word.indexOf('=');
+      if (at < 1) {
+        return yield* Result.fail(fail(`${word} is not key=value`));
+      }
+      const key = word.slice(0, at);
+      const text = word.slice(at + 1);
+      const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+      if (!field) {
+        const known = Object.keys(fields);
+        return yield* Result.fail(
+          fail(
+            `${name} has no ${key}${known.length > 0 ? ` (it takes ${known.join(', ')})` : ' (it takes nothing)'}`,
+          ),
+        );
+      }
+      input[key] = Schema.is(field)(text)
+        ? text
+        : yield* parseJson(text).pipe(Result.mapError(() => fail(`${key}=${text} is not a valid ${key}`)));
     }
-    const key = word.slice(0, at);
-    const text = word.slice(at + 1);
-    const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
-    if (!field) {
-      const known = Object.keys(fields);
-      return {
-        problem: `${name} has no ${key}${known.length > 0 ? ` (it takes ${known.join(', ')})` : ' (it takes nothing)'}`,
-      };
-    }
-    if (Schema.is(field)(text)) {
-      input[key] = text;
-      continue;
-    }
-    try {
-      input[key] = JSON.parse(text);
-    } catch {
-      return { problem: `${key}=${text} is not a valid ${key}` };
-    }
-  }
-  return { input };
-};
+    return input;
+  });
+
+const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
+const parseObject = Schema.decodeUnknownResult(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);

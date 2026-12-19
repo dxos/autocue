@@ -1,8 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { Effect, Schema } from 'effect';
 
-const manifest: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+import { readPackageFile } from './Assets.ts';
+import { failedTo } from './AutocueError.ts';
 
-export const VERSION =
-  typeof manifest === 'object' && manifest !== null && 'version' in manifest
-    ? String(manifest.version)
-    : '0.0.0';
+const PackageJson = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
+
+export const version = readPackageFile('package.json').pipe(
+  Effect.flatMap(Schema.decodeUnknownEffect(PackageJson)),
+  Effect.map(({ version }) => version),
+  Effect.mapError(failedTo("read autocue's version")),
+);

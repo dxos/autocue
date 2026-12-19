@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-import { Effect, Predicate } from 'effect';
+import { Clock, Effect, Predicate } from 'effect';
 
 import { fail, failedTo } from './AutocueError.ts';
 
@@ -9,8 +9,9 @@ import { fail, failedTo } from './AutocueError.ts';
  * a session that is already open.
  */
 export const importDefault = Effect.fn('importDefault')(function* (file: string) {
+  const now = yield* Clock.currentTimeMillis;
   const module: unknown = yield* Effect.tryPromise({
-    try: () => import(`${pathToFileURL(file).href}?v=${Date.now()}`),
+    try: () => import(`${pathToFileURL(file).href}?v=${now}`),
     catch: failedTo(`load ${file}`),
   });
   if (!Predicate.hasProperty(module, 'default')) {

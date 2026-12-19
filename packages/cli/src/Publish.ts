@@ -1,5 +1,5 @@
 import type { OAuthSession } from '@atproto/oauth-client-node';
-import { Config, Effect, FileSystem, Option, Path, Schema } from 'effect';
+import { Clock, Config, Effect, FileSystem, Option, Path, Schema } from 'effect';
 
 import { playerHtml } from './Assets.ts';
 import { allows, type SignedIn, signedIn } from './Atproto.ts';
@@ -38,22 +38,23 @@ const call = <S extends Schema.ConstraintDecoder<unknown>>(
   init?: RequestInit,
 ) =>
   Effect.gen(function* () {
-    const { ok, status, body } = yield* Effect.tryPromise({
-      try: async (signal) => {
-        const response = await session.fetchHandler(`/xrpc/${method}`, { ...init, signal });
-        const body: unknown = await response.json().catch(() => ({}));
-        return { ok: response.ok, status: response.status, body };
-      },
+    const response = yield* Effect.tryPromise({
+      try: (signal) => session.fetchHandler(`/xrpc/${method}`, { ...init, signal }),
       catch: failedTo(doing),
     });
-    if (!ok) {
+    const body: unknown = yield* Effect.tryPromise(() => response.json()).pipe(
+      Effect.orElseSucceed(() => ({})),
+    );
+    if (!response.ok) {
       const { error, message } = yield* Schema.decodeUnknownEffect(Refused)(body).pipe(
         Effect.orElseSucceed((): typeof Refused.Type => ({})),
       );
       if (error === 'RecordNotFound') {
         return undefined;
       }
-      return yield* fail(`could not ${doing}: ${message ?? error ?? `the server answered ${status}`}`);
+      return yield* fail(
+        `could not ${doing}: ${message ?? error ?? `the server answered ${response.status}`}`,
+      );
     }
     return yield* Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failedTo(doing)));
   });
@@ -152,7 +153,7 @@ export const publishBundle = Effect.fn('publishBundle')(
         repo: did,
         collection: COLLECTION,
         rkey: name,
-        record: makeSite(name, new Map(uploaded), new Date()),
+        record: makeSite(name, new Map(uploaded), new Date(yield* Clock.currentTimeMillis)),
         // Refused if someone else changed it since it was read above.
         swapRecord: existing?.cid ?? null,
       }),
@@ -196,7 +197,7 @@ export const unpublish = Effect.fn('unpublish')(
         `you have no demo named ${name}. ${demos.length > 0 ? `You have: ${demos.join(', ')}` : 'You have published none'}`,
       );
     }
-    if (!(yield* Effect.tryPromise(() => allows(session, 'delete')))) {
+    if (!(yield* allows(session, 'delete'))) {
       return yield* fail(
         `you signed in before autocue could delete demos. Run \`autocue login ${account.name}\` to allow it.`,
       );

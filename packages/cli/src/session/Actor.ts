@@ -1,7 +1,5 @@
-import { appendFileSync } from 'node:fs';
-
-import { Effect, FileSystem, Path } from 'effect';
-import { type BrowserContext, chromium, type ConsoleMessage, type Locator, type Page } from 'playwright';
+import { type Cause, Clock, Effect, Fiber, FiberSet, FileSystem, Path, Queue, Stream } from 'effect';
+import { chromium, type ConsoleMessage, type Locator, type Page } from 'playwright';
 
 import { pageScript } from '../Assets.ts';
 import { AutocueError, describeCause, fail, failedTo } from '../AutocueError.ts';
@@ -86,50 +84,54 @@ const launch = Effect.fn('launch')(function* (options: SessionOptions, profile: 
     // Motion that says nothing costs a viewer time, and the trimmer cannot tell it from motion that does.
     ...(mode === 'manual' ? {} : { reducedMotion: 'reduce' as const }),
   };
-  const open = async (): Promise<{ context: BrowserContext; close: () => Promise<void> }> => {
-    if (profile) {
-      const context = await chromium.launchPersistentContext(profile, {
-        ...launchOptions,
-        ...contextOptions,
-      });
-      return { context, close: () => context.close() };
+  /** Starts a browser that closes with the session. */
+  const start = <A extends { close: () => Promise<void> }>(run: () => Promise<A>) =>
+    Effect.acquireRelease(Effect.tryPromise({ try: run, catch: explain }), (started) =>
+      Effect.ignore(Effect.tryPromise(() => started.close())),
+    );
+  const explain = (cause: unknown) => {
+    const message = describeCause(cause);
+    if (/Executable doesn't exist/.test(message)) {
+      return fail('Chromium is not installed. Run `npx playwright install chromium`.');
     }
-    const browser = await chromium.launch(launchOptions);
-    const { storageState } = options.browser;
-    const context = await browser.newContext({
-      ...contextOptions,
-      ...(storageState ? { storageState } : {}),
-    });
-    return { context, close: () => browser.close() };
+    if (/ProcessSingleton|already in use/.test(message)) {
+      return fail(`the profile ${profile} is open in another window. Close it, or pass another --profile.`);
+    }
+    return fail(`could not start the browser: ${message}`);
   };
-  const { context } = yield* Effect.acquireRelease(
-    Effect.tryPromise({
-      try: open,
-      catch: (cause) => {
-        const message = describeCause(cause);
-        if (/Executable doesn't exist/.test(message)) {
-          return fail('Chromium is not installed. Run `npx playwright install chromium`.');
-        }
-        if (/ProcessSingleton|already in use/.test(message)) {
-          return fail(
-            `the profile ${profile} is open in another window. Close it, or pass another --profile.`,
-          );
-        }
-        return fail(`could not start the browser: ${message}`);
-      },
-    }),
-    ({ close }) => Effect.promise(() => close().catch(() => {})),
-  );
-  return context;
+  if (profile) {
+    return yield* start(() =>
+      chromium.launchPersistentContext(profile, { ...launchOptions, ...contextOptions }),
+    );
+  }
+  const browser = yield* start(() => chromium.launch(launchOptions));
+  const { storageState } = options.browser;
+  return yield* Effect.tryPromise({
+    try: () => browser.newContext({ ...contextOptions, ...(storageState ? { storageState } : {}) }),
+    catch: explain,
+  });
 });
 
 /** Appends what the app prints, what it throws and the requests that fail, one JSON object per line. */
-const tapConsole = (page: Page, file: string, peer: string | undefined) => {
-  const write = (level: string, type: string, text: string, url?: string) =>
-    appendFileSync(
-      file,
-      `${JSON.stringify({ time: new Date().toISOString(), level, type, ...(peer ? { peer } : {}), text, ...(url ? { url } : {}) })}\n`,
+const tapConsole = Effect.fnUntraced(function* (page: Page, file: string, peer: string | undefined) {
+  const fs = yield* FileSystem.FileSystem;
+  const clock = yield* Clock.Clock;
+  const lines = yield* Queue.make<string, Cause.Done>();
+  const writing = yield* Stream.fromQueue(lines).pipe(
+    Stream.encodeText,
+    Stream.run(fs.sink(file, { flag: 'a' })),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
+  // So that what came just before the end is written too.
+  yield* Effect.addFinalizer(() => Queue.end(lines).pipe(Effect.andThen(Fiber.await(writing))));
+  const write = (level: string, type: string, text: string, url?: string) => {
+    const time = new Date(clock.currentTimeMillisUnsafe()).toISOString();
+    Queue.offerUnsafe(
+      lines,
+      `${JSON.stringify({ time, level, type, ...(peer ? { peer } : {}), text, ...(url ? { url } : {}) })}\n`,
     );
+  };
   page.on('console', (message: ConsoleMessage) =>
     write(message.type(), 'console', message.text(), message.location().url),
   );
@@ -147,7 +149,7 @@ const tapConsole = (page: Page, file: string, peer: string | undefined) => {
       write('error', 'request', `${response.request().method()} ${response.status()}`, response.url());
     }
   });
-};
+});
 
 /**
  * One browser and the gestures made in it, with the cursor drawn over the page. A demo has one, or one for
@@ -178,7 +180,7 @@ export const makeActor = Effect.fn('makeActor')(function* (
   }
   const page = context.pages()[0] ?? (yield* attempt(() => context.newPage()));
   page.setDefaultTimeout(options.actionTimeout);
-  tapConsole(page, path.join(options.out, 'app.log'), name);
+  yield* tapConsole(page, path.join(options.out, 'app.log'), name);
 
   const overlayOptions: OverlayOptions = {
     feed: options.feed !== undefined,
@@ -205,7 +207,8 @@ export const makeActor = Effect.fn('makeActor')(function* (
   const paint: typeof overlay = (method, ...args) => Effect.ignore(overlay(method, ...args));
 
   // A new document starts bare; what was on screen goes straight back up.
-  page.on('domcontentloaded', () => void Effect.runFork(paint('update', state, false)));
+  const fork = yield* FiberSet.makeRuntime();
+  page.on('domcontentloaded', () => void fork(paint('update', state, false)));
 
   /** Everything that matches. */
   const locate = ({ selector, text, exact }: Target): Effect.Effect<Locator, AutocueError> => {
@@ -248,12 +251,12 @@ export const makeActor = Effect.fn('makeActor')(function* (
   let onCamera = true;
 
   /** Leaves the time a person takes to find the next control. */
-  const cadence = Effect.suspend(() => {
-    const wait = lastGesture + options.cadence - Date.now();
+  const cadence = Effect.flatMap(Clock.currentTimeMillis, (now) => {
+    const wait = lastGesture + options.cadence - now;
     return onCamera && wait > 0 ? Effect.sleep(wait) : Effect.void;
   });
-  const gestured = Effect.sync(() => {
-    lastGesture = Date.now();
+  const gestured = Effect.map(Clock.currentTimeMillis, (now) => {
+    lastGesture = now;
   });
 
   const moveTo = Effect.fnUntraced(function* (point: Point, ms: number) {
@@ -479,7 +482,7 @@ export const makeActor = Effect.fn('makeActor')(function* (
         return { count: yield* attempt(() => all.count()) };
       }),
       eval: Effect.fnUntraced(function* (input: OpInput<'eval'>) {
-        const id = `eval-${Date.now()}`;
+        const id = `eval-${yield* Clock.currentTimeMillis}`;
         if (onCamera) {
           yield* paint('event', {
             kind: 'eval',
@@ -500,7 +503,10 @@ export const makeActor = Effect.fn('makeActor')(function* (
       }),
       screenshot: Effect.fnUntraced(function* (input: OpInput<'screenshot'>) {
         // Only the name: a path given here could point anywhere.
-        const file = path.join(options.out, path.basename(input.name ?? `screenshot-${Date.now()}.png`));
+        const file = path.join(
+          options.out,
+          path.basename(input.name ?? `screenshot-${yield* Clock.currentTimeMillis}.png`),
+        );
         yield* attempt(() => page.screenshot({ path: file, fullPage: input.fullPage ?? false }));
         return { file };
       }),

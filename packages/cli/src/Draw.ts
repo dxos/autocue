@@ -16,22 +16,25 @@ export const escapeHtml = (text: string) =>
 
 /** Draws each picture. What its HTML leaves empty is transparent. */
 export const draw = (pictures: ReadonlyArray<Picture>) =>
-  Effect.tryPromise({
-    try: async () => {
-      const browser = await chromium.launch();
-      try {
-        const page = await browser.newPage();
-        for (const { file, html, width, height } of pictures) {
-          await page.setViewportSize({ width, height });
-          await page.setContent(html);
-          await page.screenshot({ path: file, omitBackground: true });
-        }
-      } finally {
-        await browser.close();
-      }
-    },
-    catch: failedTo('draw the text'),
-  });
+  Effect.gen(function* () {
+    const browser = yield* Effect.acquireRelease(
+      Effect.tryPromise(() => chromium.launch()),
+      (browser) => Effect.ignore(Effect.tryPromise(() => browser.close())),
+    );
+    const page = yield* Effect.tryPromise(() => browser.newPage());
+    yield* Effect.forEach(
+      pictures,
+      ({ file, html, width, height }) =>
+        Effect.tryPromise(() => page.setViewportSize({ width, height })).pipe(
+          Effect.andThen(Effect.tryPromise(() => page.setContent(html))),
+          Effect.andThen(Effect.tryPromise(() => page.screenshot({ path: file, omitBackground: true }))),
+        ),
+      { discard: true },
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.mapError((error) => failedTo('draw the text')(error.cause)),
+  );
 
 /** A box of text over the whole frame, for captions and titles. */
 export const textBox = (options: {

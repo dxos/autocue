@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 
-import { Config, Effect, FileSystem, Path, Redacted } from 'effect';
+import { Clock, Config, Effect, FileSystem, Path, Redacted } from 'effect';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
@@ -141,7 +141,7 @@ export const uploadBundle = Effect.fn('uploadBundle')(
         payloadHash: sha256(body),
         region: target.region ?? 'auto',
         credentials,
-        now: new Date(),
+        now: new Date(yield* Clock.currentTimeMillis),
       });
       const response = yield* HttpClientRequest.put(url).pipe(
         HttpClientRequest.setHeaders(headers),
