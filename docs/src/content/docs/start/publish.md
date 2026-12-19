@@ -38,6 +38,8 @@ The likes and comments on a demo's page are those of its post. Anyone with an At
 
 To limit who can comment, change who can reply to the post in your app. Replies that you hide there do not show on the page.
 
+Autocue also follows Bluesky's moderators. It does not show a reply that they hide, and if they hide the post or take it down, the demo leaves Explore and its page stops opening.
+
 ## If your code is private
 
 Autocue checks whether anyone can read your project's repository without signing in. If not, or if it has no repository, the page leaves out the script, the spec, the prompt to record the demo again, the commit, and where the demo was recorded. It still has the video, the chapters and the captions, and says when the demo was recorded and in which browser.

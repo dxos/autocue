@@ -1,10 +1,18 @@
-import { Cause, Context, Effect, Schema } from 'effect';
+import { Cause, Clock, Context, Effect, Schema } from 'effect';
 
 import { bundleFiles, Manifest } from '../../cli/src/Manifest.ts';
 import { Site, siteFiles } from '../../cli/src/Wisp.ts';
 import { Author, SORTS, Thread } from './Api.ts';
-import { findAccounts, getThread } from './AppView.ts';
-import { findPublisher, notFound, Publisher, readSite, readText, unanswered } from './Atproto.ts';
+import { findAccounts, getThread, isPostHidden } from './AppView.ts';
+import {
+  findPublisher,
+  notFound,
+  Publisher,
+  readPostDate,
+  readSite,
+  readText,
+  unanswered,
+} from './Atproto.ts';
 import { getBlob, remember } from './Cache.ts';
 import { Explore } from './Explore.ts';
 import { demoPage, nameOf } from './Page.ts';
@@ -49,6 +57,7 @@ const PUBLISHER_SECONDS = 300;
 const SITE_SECONDS = 30;
 const THREAD_SECONDS = 20;
 const ACCOUNTS_SECONDS = 300;
+const HIDDEN_SECONDS = 20;
 const LISTING_SECONDS = 30;
 
 const explore = Effect.map(Env, ({ EXPLORE }) => EXPLORE.get(EXPLORE.idFromName('explore')));
@@ -77,6 +86,35 @@ const lookUp = Effect.fnUntraced(function* (actor: string) {
     findPublisher(actor, { plcUrl: env.PLC_URL, appViewUrl: env.APPVIEW_URL }),
   );
   return env.BLOCKED.includes(publisher.did) ? yield* notFound('this account is not shown here') : publisher;
+});
+
+const HOUR = 3_600_000;
+
+/**
+ * Whether Bluesky's moderators hid a demo's post or took it down. Bluesky has neither a post that was taken down nor one
+ * that was deleted, but the author's own server still has the first. It may also not have seen a new post yet.
+ */
+const isModerated = Effect.fn('isModerated')(function* (publisher: Publisher, post: string) {
+  const { APPVIEW_URL } = yield* Env;
+  const rkey = post.slice(post.lastIndexOf('/') + 1);
+  const ask = Effect.gen(function* () {
+    const hidden = yield* isPostHidden(APPVIEW_URL, post);
+    if (hidden !== undefined) {
+      return hidden;
+    }
+    const at = yield* readPostDate(publisher, rkey);
+    return at !== undefined && Math.abs((yield* Clock.currentTimeMillis) - at) > HOUR;
+  });
+  return yield* remember(
+    `hidden/${publisher.did}/${encodeURIComponent(rkey)}`,
+    HIDDEN_SECONDS,
+    Schema.Boolean,
+    // A demo can be watched while Bluesky is down.
+    ask.pipe(
+      Effect.timeout('3 seconds'),
+      Effect.catch(() => Effect.succeed(false)),
+    ),
+  );
 });
 
 const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
@@ -109,6 +147,9 @@ const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
   const post = manifest.post?.startsWith(`at://${publisher.did}/app.bsky.feed.post/`)
     ? manifest.post
     : undefined;
+  if (post && (yield* isModerated(publisher, post))) {
+    return yield* notFound('the post of this demo is hidden on Bluesky');
+  }
   return { publisher, files, manifest, post };
 });
 

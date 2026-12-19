@@ -31,7 +31,11 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
   const names = new Map<string, string>();
   /** Posts whose author lets nobody reply. */
   const closed = new Set<string>();
+  /** Replies that the author of the first post hid. */
+  const hidden = new Set<string>();
   const labels = new Map<string, string>();
+  /** Posts that moderators took down. */
+  const takenDown = new Set<string>();
   let network: TestNetworkNoAppView;
 
   const records = async (collection: string): Promise<ReadonlyArray<Record_ & { did: string }>> => {
@@ -69,7 +73,7 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
   };
   const read = async () => {
     const [posts, likes] = await Promise.all([records(POST), records(LIKE)]);
-    return { posts, likes };
+    return { posts: posts.filter(({ uri }) => !takenDown.has(uri)), likes };
   };
   const appView = createServer((request, response) => {
     void (async () => {
@@ -109,7 +113,7 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
           }
           case 'app.bsky.feed.getPostThread': {
             const root = all.posts.find(({ uri }) => uri === url.searchParams.get('uri'));
-            return root && { thread: thread(root) };
+            return root && { thread: thread(root), threadgate: { record: { hiddenReplies: [...hidden] } } };
           }
         }
       };
@@ -225,11 +229,13 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
     blocked,
     browser,
     closed,
+    hidden,
     home,
     labels,
     run,
     signIn,
     site,
+    takenDown,
     close: async () => {
       await Promise.all([worker.close(), browser.close(), network.close()]);
       appView.close();

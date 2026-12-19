@@ -185,6 +185,80 @@ describe('autocue.dev', () => {
     await page.context().close();
   });
 
+  test('a comment that the author or a moderator hides is not shown', async () => {
+    const agent = await world.agentOf(visitor);
+    const [post] = await record(POST);
+    const parent = { uri: post?.uri ?? '', cid: post?.cid ?? '' };
+    const say = async (text: string) => {
+      const { data } = await agent.com.atproto.repo.createRecord({
+        repo: visitor,
+        collection: POST,
+        record: { text, createdAt: new Date().toISOString(), reply: { root: parent, parent } },
+      });
+      return data.uri;
+    };
+    const shown = async () => {
+      const response = await fetch(`${world.site}/api/comments/alice.test/plan-the-weekend`);
+      const { thread } = JSON.parse(await response.text());
+      return thread.comments.map(({ text }: { text: string }) => text).toSorted();
+    };
+    const [off, rude] = [await say('Off topic'), await say('Rude')];
+    const wait = { timeout: 60_000, interval: 1_000 };
+    await vi.waitFor(
+      async () => assert.deepStrictEqual(await shown(), ['Does the list sync?', 'Off topic', 'Rude']),
+      wait,
+    );
+    world.hidden.add(off);
+    world.labels.set(rude, 'rude');
+    await vi.waitFor(async () => assert.deepStrictEqual(await shown(), ['Does the list sync?']), wait);
+  });
+
+  test('a demo goes out of view with its post if moderators hide it, but not if its author deletes it', async () => {
+    const agent = await world.agentOf(did);
+    const statusOf = async (path: string) => (await fetch(`${world.site}/alice.test/${path}`)).status;
+    const wait = { timeout: 60_000, interval: 1_000 };
+    const [posted] = await record(POST);
+    const labelled = async () => {
+      world.labels.set(posted?.uri ?? '', 'spam');
+      await vi.waitFor(async () => assert.strictEqual(await statusOf('plan-the-weekend/'), 404), wait);
+      assert.strictEqual(await statusOf('plan-the-weekend/weekend/demo.mp4'), 404);
+      world.labels.delete(posted?.uri ?? '');
+      await vi.waitFor(async () => assert.strictEqual(await statusOf('plan-the-weekend/'), 200), wait);
+    };
+    const takenDown = async () => {
+      const { data: post } = await agent.com.atproto.repo.createRecord({
+        repo: did,
+        collection: POST,
+        record: { text: 'A demo', createdAt: '2026-01-01T00:00:00.000Z' },
+      });
+      world.takenDown.add(post.uri);
+      const manifest = JSON.parse(readFileSync(join(BUNDLE, 'autocue.json'), 'utf8'));
+      const { data } = await agent.com.atproto.repo.uploadBlob(
+        Buffer.from(JSON.stringify({ ...manifest, post: post.uri })),
+      );
+      const file = { $type: `${COLLECTION}#file`, type: 'file', blob: data.blob };
+      const root = {
+        $type: `${COLLECTION}#directory`,
+        type: 'directory',
+        entries: [{ name: 'autocue.json', node: file }],
+      };
+      const demo = { repo: did, collection: COLLECTION, rkey: 'taken-down' };
+      await agent.com.atproto.repo.putRecord({
+        ...demo,
+        record: { $type: COLLECTION, site: 'taken-down', root, createdAt: new Date().toISOString() },
+      });
+      assert.strictEqual(await statusOf('taken-down/'), 404);
+      await agent.com.atproto.repo.deleteRecord({
+        repo: did,
+        collection: POST,
+        rkey: post.uri.split('/').at(-1) ?? '',
+      });
+      await vi.waitFor(async () => assert.strictEqual(await statusOf('taken-down/'), 200), wait);
+      await agent.com.atproto.repo.deleteRecord(demo);
+    };
+    await Promise.all([labelled(), takenDown()]);
+  });
+
   test('an unlisted demo of a private project has a page, and none of its code', async () => {
     const bundle = join(world.home, 'private');
     cpSync(BUNDLE, bundle, { recursive: true });

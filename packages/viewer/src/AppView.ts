@@ -38,8 +38,7 @@ export const MAX_POSTS = 25;
 
 const Posts = Schema.fromJsonString(Schema.Struct({ posts: Schema.Array(Schema.Unknown) }));
 
-/** The posts that are still there. One that does not read as a post is left out, like one that is gone. */
-export const getPosts = Effect.fn('getPosts')(function* (appView: string, uris: ReadonlyArray<string>) {
+const askPosts = Effect.fn('askPosts')(function* (appView: string, uris: ReadonlyArray<string>) {
   const query = new URLSearchParams(uris.map((uri) => ['uris', uri]));
   const response = yield* get(`${appView}/xrpc/app.bsky.feed.getPosts?${query}`);
   if (!response.ok) {
@@ -48,14 +47,55 @@ export const getPosts = Effect.fn('getPosts')(function* (appView: string, uris: 
   const { posts } = yield* Schema.decodeUnknownEffect(Posts)(yield* readText(response)).pipe(
     Effect.mapError(unanswered),
   );
-  return posts.filter(Schema.is(Post));
+  return posts;
 });
 
-/** Labels that take something out of view in Bluesky's own app, or cover it. */
-const HIDING = new Set(['!hide', '!takedown', '!warn', 'graphic-media', 'nudity', 'porn', 'sexual', 'spam']);
+/** The posts that are still there. One that does not read as a post is left out, like one that is gone. */
+export const getPosts = (appView: string, uris: ReadonlyArray<string>) =>
+  Effect.map(askPosts(appView, uris), (posts) => posts.filter(Schema.is(Post)));
+
+/** Labels that take something out of view in Bluesky's own app, or cover it, for someone who has changed no settings. */
+const HIDING = new Set([
+  '!hide',
+  '!takedown',
+  '!warn',
+  'engagement-farming',
+  'extremist',
+  'graphic-media',
+  'illicit',
+  'impersonation',
+  'inauthentic',
+  'intolerant',
+  'misinformation',
+  'misleading',
+  'nudity',
+  'porn',
+  'rude',
+  'scam',
+  'security',
+  'self-harm',
+  'sensitive',
+  'sexual',
+  'spam',
+  'threat',
+  'unsafe-link',
+]);
 /** Whether Bluesky's moderators, or the author, marked it as something not to show to everyone. */
-export const isHidden = ({ labels = [], author }: Post) =>
+export const isHidden = ({ labels = [], author }: typeof Labelled.Type) =>
   [...labels, ...(author.labels ?? [])].some(({ val, neg }) => !neg && HIDING.has(val));
+
+const Labelled = Schema.Struct({
+  author: Schema.Struct({ labels: Schema.optionalKey(Schema.Array(Label)) }),
+  labels: Schema.optionalKey(Schema.Array(Label)),
+});
+
+/** Whether a post is hidden, or undefined if Bluesky does not have it. */
+export const isPostHidden = Effect.fn('isPostHidden')(function* (appView: string, uri: string) {
+  const [post] = yield* askPosts(appView, [uri]);
+  return post === undefined
+    ? undefined
+    : isHidden(yield* Schema.decodeUnknownEffect(Labelled)(post).pipe(Effect.mapError(unanswered)));
+});
 
 /** One with a post that is gone or blocked has no `post`. */
 type Node = { readonly post?: Post; readonly replies?: ReadonlyArray<Node> };

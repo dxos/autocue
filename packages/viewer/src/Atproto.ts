@@ -103,22 +103,46 @@ export const findPublisher = Effect.fn('findPublisher')(function* (
   return publisher;
 });
 
-const Record = Schema.fromJsonString(Schema.Struct({ value: Site }));
-
-export const readSite = Effect.fn('readSite')(function* ({ did, pds }: Publisher, name: string) {
-  const query = new URLSearchParams({ repo: did, collection: COLLECTION, rkey: name });
+/** A record as JSON, or undefined if the account does not have it. */
+const readRecord = Effect.fn('readRecord')(function* (
+  { did, pds }: Publisher,
+  collection: string,
+  rkey: string,
+) {
+  const query = new URLSearchParams({ repo: did, collection, rkey });
   const response = yield* get(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
   // A server answers 400 for a record that is not there.
   if (response.status === 400 || response.status === 404) {
+    return undefined;
+  }
+  return response.ok ? yield* readText(response) : yield* unanswered(`${pds} answered ${response.status}`);
+});
+
+const SiteRecord = Schema.fromJsonString(Schema.Struct({ value: Site }));
+
+export const readSite = Effect.fn('readSite')(function* (publisher: Publisher, name: string) {
+  const record = yield* readRecord(publisher, COLLECTION, name);
+  if (record === undefined) {
     return yield* new NotFound({ message: `there is no demo named ${name}`, gone: true });
   }
-  if (!response.ok) {
-    return yield* unanswered(`${pds} answered ${response.status}`);
-  }
-  const { value } = yield* Schema.decodeUnknownEffect(Record)(yield* readText(response)).pipe(
+  const { value } = yield* Schema.decodeUnknownEffect(SiteRecord)(record).pipe(
     Effect.mapError(() => notFound(`${name} is not a demo`)),
   );
   return value;
+});
+
+const PostRecord = Schema.fromJsonString(
+  Schema.Struct({ value: Schema.Struct({ createdAt: Schema.String }) }),
+);
+
+/** When its author says a post was made, or undefined if they deleted it. */
+export const readPostDate = Effect.fn('readPostDate')(function* (publisher: Publisher, rkey: string) {
+  const record = yield* readRecord(publisher, 'app.bsky.feed.post', rkey);
+  if (record === undefined) {
+    return undefined;
+  }
+  const { value } = yield* Schema.decodeUnknownEffect(PostRecord)(record).pipe(Effect.mapError(unanswered));
+  return Date.parse(value.createdAt);
 });
 
 export const readBlob = Effect.fn('readBlob')(function* ({ did, pds }: Publisher, { ref }: Blob) {
