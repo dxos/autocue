@@ -109,7 +109,7 @@ pnpm test:e2e
 
 `check` formats, lints, builds, type-checks and runs the unit tests. `test:e2e` records real videos, and takes about a minute.
 
-`pnpm run docs` serves the docs site on your computer, and `pnpm run docs:deploy` publishes it to autocue.dev with Wrangler.
+`pnpm run docs` serves the docs site on your computer. Each push to `main` publishes it to autocue.dev.
 
 To try a change without building, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
 

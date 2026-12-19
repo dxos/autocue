@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Static files only, with no Worker script. Deploy with `pnpm run docs:deploy` from the root.
+  // Static files only, with no Worker script. `.github/workflows/docs.yml` deploys it on each push to main, and `pnpm run docs:deploy` does it by hand.
   "name": "autocue-docs",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
