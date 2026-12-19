@@ -69,7 +69,8 @@ const install = (options: OverlayOptions): Overlay => {
   })) {
     host.style.setProperty(name, value, 'important');
   }
-  const root = host.attachShadow({ mode: 'open' });
+  // Closed, as text search looks into open ones, and would find a caption in place of the button it names.
+  const root = host.attachShadow({ mode: 'closed' });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLES);
   root.adoptedStyleSheets = [sheet];

@@ -13,7 +13,7 @@ autocue record demo.flow.mjs
 ✓ 2/4 Add a task
 ✓ 3/4 Finish a task
 ✓ 4/4 Share the list
-10.6s trimmed to 9.3s: .autocue/demo.mp4
+10.6s trimmed to 9.6s: .autocue/demo.mp4
 ```
 
 ## What it does

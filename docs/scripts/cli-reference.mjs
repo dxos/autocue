@@ -23,6 +23,17 @@ const sections = (text) =>
   );
 const block = (text, language = 'text') => `\`\`\`${language}\n${text.trimEnd()}\n\`\`\``;
 
+/** `--port integer    Port to serve on` as rows of a table. */
+const table = (heading, text) =>
+  [
+    `| ${heading} | What it does |`,
+    '| --- | --- |',
+    ...text.split('\n').map((line) => {
+      const [name, ...rest] = line.trim().split(/ {2,}/);
+      return `| \`${name}\` | ${rest.join(' ').replaceAll('|', '\\|')} |`;
+    }),
+  ].join('\n');
+
 const root = help();
 // Commands are listed as `  name    What it does`, under the name of their group and a colon.
 const groups = root
@@ -45,9 +56,9 @@ const command = (name) => {
     `### ${name}`,
     `${DESCRIPTION.trim()}.`,
     block(USAGE),
-    ...(ARGUMENTS ? ['Arguments:', block(ARGUMENTS)] : []),
-    ...(FLAGS ? ['Flags:', block(FLAGS)] : []),
-    ...(EXAMPLES ? ['Examples:', block(EXAMPLES, 'bash')] : []),
+    ...(ARGUMENTS ? [table('Argument', ARGUMENTS)] : []),
+    ...(FLAGS ? [table('Flag', FLAGS)] : []),
+    ...(EXAMPLES ? [block(EXAMPLES, 'bash')] : []),
   ].join('\n\n');
 };
 
@@ -58,7 +69,7 @@ writeFileSync(
     '---\ntitle: Commands\ndescription: Every command and flag.\neditUrl: false\n---',
     'This page is made from the output of `autocue <command> --help`.',
     'Every command takes these flags:',
-    block(shared),
+    table('Flag', shared),
     ...groups.map(({ title, commands }) => [`## ${title}`, ...commands.map(command)].join('\n\n')),
     '## Completions',
     '`autocue --completions zsh` prints a completion script for your shell. It knows `bash`, `zsh`, `fish` and `powershell`.',

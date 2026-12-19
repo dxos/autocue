@@ -76,8 +76,21 @@ export const pixelOf = async (video: string, seconds: number, x: number, y: numb
     execFile(
       'ffmpeg',
       [
-        ...['-v', 'error', '-ss', String(seconds), '-i', video, '-frames:v', '1'],
-        ...['-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+        '-v',
+        'error',
+        '-ss',
+        String(seconds),
+        '-i',
+        video,
+        '-frames:v',
+        '1',
+        '-vf',
+        `format=rgb24,crop=1:1:${x}:${y}`,
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        '-',
       ],
       { encoding: 'buffer' },
       (error, stdout) =>

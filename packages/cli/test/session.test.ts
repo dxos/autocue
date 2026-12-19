@@ -41,6 +41,19 @@ describe('session', () => {
     assert.match((await run('do', 'click', 'text=All')).stderr, /no session is open/);
   });
 
+  test('a target is what the viewer sees of the app, not a hidden copy of it or a caption', async () => {
+    const { ok, run } = workspace;
+    await ok('open');
+    await ok('do', 'eval', `expr=document.body.insertAdjacentHTML('afterbegin', '<p hidden>All</p>')`);
+    await ok('do', 'click', 'text=All');
+    await ok('do', 'caption', 'value=Only a caption');
+    assert.deepStrictEqual(JSON.parse(await ok('do', 'count', 'text=Only a caption')), {
+      ok: true,
+      count: 0,
+    });
+    assert.strictEqual((await run('do', 'click', 'text=Only a caption')).code, 1);
+  });
+
   test('a failed step is fixed and carried on from, and leaves one chapter', async () => {
     const { ok, run, directory, out } = workspace;
     const file = join(directory, 'demo.flow.mjs');

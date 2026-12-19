@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from 'node:util';
+
 import { Schema } from 'effect';
 import { CliError } from 'effect/cli';
 
@@ -13,11 +15,7 @@ export class AutocueError extends Schema.TaggedError<AutocueError>()('AutocueErr
 /** Playwright appends a long, terminal-coloured call log to its messages; the first lines say what went wrong. */
 export const describeCause = (cause: unknown, lines = 6): string => {
   const message = cause instanceof Error ? cause.message : String(cause);
-  return message
-    .replace(/\u001b\[[0-9;]*m/g, '')
-    .split('\n')
-    .slice(0, lines)
-    .join('\n');
+  return stripVTControlCharacters(message).split('\n').slice(0, lines).join('\n');
 };
 
 export const fail = (message: string) => new AutocueError({ message });

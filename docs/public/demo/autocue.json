@@ -1,0 +1,96 @@
+{
+  "format": "autocue@2",
+  "title": "Plan your day",
+  "demos": [
+    {
+      "id": "plan-your-day",
+      "title": "Plan your day",
+      "description": "Add tasks, finish one, and share the list.",
+      "seconds": 9.56,
+      "width": 1440,
+      "height": 900,
+      "videos": [
+        {
+          "src": "plan-your-day/demo.mp4",
+          "type": "video/mp4"
+        }
+      ],
+      "poster": "plan-your-day/poster.jpg",
+      "captions": "plan-your-day/captions.vtt",
+      "chapters": [
+        {
+          "at": 0,
+          "title": "Add a task"
+        },
+        {
+          "at": 5.2,
+          "title": "Finish a task"
+        },
+        {
+          "at": 7.52,
+          "title": "Share the list"
+        }
+      ],
+      "recording": {
+        "at": "2026-12-19T04:44:55.257Z",
+        "autocue": "0.1.0",
+        "url": "http://127.0.0.1:4321/",
+        "browser": "Chromium 153.0.8010.12",
+        "platform": "darwin arm64",
+        "viewport": "1440x900 @2x",
+        "theme": "light",
+        "app": {
+          "name": "Todo",
+          "environment": "local"
+        },
+        "services": {
+          "storage": "localStorage"
+        },
+        "details": {
+          "open tasks": "1 open"
+        },
+        "branch": "main",
+        "commit": "f6a9716de48bea6a75a9592bcc526559a1ee98e1",
+        "directory": "examples/todo"
+      },
+      "script": {
+        "path": "examples/todo/plan.flow.ts",
+        "file": "plan-your-day/plan.flow.ts",
+        "source": "import { defineFlow } from 'autocue-cli';\n\nexport default defineFlow({\n  title: 'Plan your day',\n  description: 'Add tasks, finish one, and share the list.',\n  spec: 'examples/todo/SPEC.md#Planning',\n  steps: [\n    {\n      name: 'Start with one task',\n      setup: true,\n      run: async ({ demo }) => {\n        await demo.fill({ selector: '[name=title]', value: 'Water the plants' });\n        await demo.press({ key: 'Enter' });\n      },\n    },\n    {\n      name: 'Add a task',\n      subtitle: 'Type it and press Enter',\n      narration: 'Adding a task takes one line. Type it, and press Enter.',\n      done: ({ page }) => page.getByText('Book the train').isVisible(),\n      run: async ({ demo }) => {\n        await demo.type({ selector: '[name=title]', value: 'Book the train' });\n        await demo.press({ key: 'Enter' });\n        await demo.waitFor({ text: 'Book the train' });\n      },\n    },\n    {\n      name: 'Finish a task',\n      run: async ({ demo, page }) => {\n        await demo.click({ selector: 'li input' });\n        await demo.click({ selector: '[data-filter=done]' });\n        await page.locator('li').first().waitFor();\n      },\n    },\n    {\n      name: 'Share the list',\n      narration: 'When the plan is ready, share the list with a link.',\n      run: async ({ demo }) => {\n        await demo.click({ selector: '#share' });\n        await demo.waitFor({ selector: 'dialog[open]' });\n        await demo.sleep({ ms: 600 });\n        await demo.click({ selector: 'dialog button' });\n      },\n    },\n  ],\n});\n"
+      },
+      "prompt": "Check out commit f6a9716de48bea6a75a9592bcc526559a1ee98e1 (branch main).\n\nRecord the autocue demo \"Plan your day\" again.\n\n- Flow: examples/todo/plan.flow.ts, from the root of the repository\n- Run autocue in: examples/todo\n- Spec: examples/todo/SPEC.md#Planning\n- It was recorded at: Todo, local, http://127.0.0.1:4321/\n- storage: localStorage\n\nRun `autocue record` on the flow, watch the result, then run `autocue pack`.",
+      "spec": {
+        "path": "examples/todo/SPEC.md",
+        "section": "Planning",
+        "line": 3,
+        "lines": [
+          "## Planning",
+          "",
+          "- Add a task with the keyboard alone.",
+          "- Finish a task, and filter the list to see what is done.",
+          "- Share the list with a link."
+        ],
+        "steps": [
+          {
+            "name": "Add a task with the keyboard alone.",
+            "start": 2,
+            "end": 2,
+            "chapter": 0
+          },
+          {
+            "name": "Finish a task, and filter the list to see what is done.",
+            "start": 3,
+            "end": 3,
+            "chapter": 1
+          },
+          {
+            "name": "Share the list with a link.",
+            "start": 4,
+            "end": 4,
+            "chapter": 2
+          }
+        ]
+      }
+    }
+  ]
+}

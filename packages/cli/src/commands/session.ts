@@ -13,18 +13,7 @@ import { Inputs, isOpName, parseAssignments, RunStatus, type StepResult, Take } 
 import { resolveOptions } from '../session/Options.ts';
 import { serverLayer, serveSession } from '../session/Server.ts';
 import { makeSession } from '../session/Session.ts';
-import {
-  headed,
-  keepBoot,
-  optionalPath,
-  print,
-  profile,
-  root,
-  seconds,
-  settings,
-  theme,
-  url,
-} from './shared.ts';
+import { headed, keepBoot, optionalPath, print, profile, root, seconds, settings, theme } from './shared.ts';
 
 export const describeStep = ({ step, name, ok, skipped, replayed, error }: StepResult, of: number) => {
   const mark = ok ? (skipped ? '-' : '\u2713') : '\u2717';
@@ -179,14 +168,14 @@ export const perform = Command.make(
   'do',
   {
     op: Argument.String('op').pipe(
-      Argument.withDescription(`One of ${Object.keys(Inputs).sort().join(', ')}`),
+      Argument.withDescription(`One of ${Object.keys(Inputs).toSorted().join(', ')}`),
     ),
     input: assignments,
   },
   Effect.fnUntraced(function* ({ op, input }) {
     const { out } = yield* settings;
     if (!isOpName(op)) {
-      return yield* fail(`there is no op ${op}. Ops are ${Object.keys(Inputs).sort().join(', ')}.`);
+      return yield* fail(`there is no op ${op}. Ops are ${Object.keys(Inputs).toSorted().join(', ')}.`);
     }
     const parsed = parseAssignments(op, input);
     if ('problem' in parsed) {

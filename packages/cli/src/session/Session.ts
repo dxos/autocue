@@ -393,7 +393,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     report: (result: StepResult) => Effect.Effect<void>,
   ) {
     const loaded = yield* use(input.file);
-    const { steps, title, url } = loaded.flow;
+    const { steps, title } = loaded.flow;
     const refer = Effect.fnUntraced(function* (ref: string | number) {
       const index = findStep(steps, ref);
       return index ?? (yield* fail(`there is no step ${ref}: steps are 1 to ${steps.length}`));

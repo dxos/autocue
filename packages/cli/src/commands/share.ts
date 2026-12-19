@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { NodeHttpServer } from '@effect/platform-node';
 import { Console, Effect, Layer, Option, Path } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import { HttpRouter, HttpServer, HttpStaticServer } from 'effect/http';
+import { HttpRouter, HttpStaticServer } from 'effect/http';
 
 import { fail, failedTo } from '../AutocueError.ts';
 import { compose as composeVideos } from '../Compose.ts';

@@ -54,8 +54,13 @@ const findMotion = Effect.fn('findMotion')(function* (file: string, width: numbe
   let filled = 0;
   yield* ffmpeg.read(
     [
-      ...['-i', file, '-vf', `fps=${FPS},scale=${scaled.width}:${scaled.height}:flags=area,format=gray`],
-      ...['-f', 'rawvideo', '-'],
+      '-i',
+      file,
+      '-vf',
+      `fps=${FPS},scale=${scaled.width}:${scaled.height}:flags=area,format=gray`,
+      '-f',
+      'rawvideo',
+      '-',
     ],
     (chunk) => {
       for (let offset = 0; offset < chunk.length;) {
@@ -231,10 +236,22 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
       const file = path.join(directory, `demo.${format}`);
       return ffmpeg
         .run([
-          ...['-i', source, '-i', meta, ...lines.flatMap((line) => ['-i', line.file])],
-          ...['-filter_complex', filter, '-map', '[video]'],
+          '-i',
+          source,
+          '-i',
+          meta,
+          ...lines.flatMap((line) => ['-i', line.file]),
+          '-filter_complex',
+          filter,
+          '-map',
+          '[video]',
           ...(lines.length > 0 ? ['-map', '[audio]'] : []),
-          ...['-map_metadata', '1', '-map_chapters', '1', '-t', plan.seconds.toFixed(3)],
+          '-map_metadata',
+          '1',
+          '-map_chapters',
+          '1',
+          '-t',
+          plan.seconds.toFixed(3),
           ...(format === 'mp4'
             ? ['-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-movflags', '+faststart', '-c:a', 'aac']
             : [
@@ -251,7 +268,10 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
                 '-c:a',
                 'libopus',
               ]),
-          ...['-b:a', '128k', '-y', file],
+          '-b:a',
+          '128k',
+          '-y',
+          file,
         ])
         .pipe(Effect.as({ format, file }));
     };

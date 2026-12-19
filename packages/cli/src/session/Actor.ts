@@ -208,16 +208,17 @@ export const makeActor = Effect.fn('makeActor')(function* (
   // A new document starts bare; what was on screen goes straight back up.
   page.on('domcontentloaded', () => void Effect.runFork(paint('update', state, false)));
 
+  /** Everything that matches. */
   const locate = ({ selector, text, exact }: Target): Effect.Effect<Locator, AutocueError> => {
     if (text !== undefined && selector !== undefined) {
-      return Effect.succeed(page.locator(selector).filter({ hasText: text }).first());
+      return Effect.succeed(page.locator(selector).filter({ hasText: text }));
     }
     if (text !== undefined) {
-      return Effect.succeed(page.getByText(text, { exact: exact ?? false }).first());
+      return Effect.succeed(page.getByText(text, { exact: exact ?? false }));
     }
     return selector === undefined
       ? Effect.fail(fail('name a target with `selector` or `text`'))
-      : Effect.succeed(page.locator(selector).first());
+      : Effect.succeed(page.locator(selector));
   };
 
   /** What a person would call the element, so the feed reads "Save" rather than a selector. */
@@ -274,11 +275,15 @@ export const makeActor = Effect.fn('makeActor')(function* (
   });
 
   /** Brings the cursor to a target and rests there, so a viewer sees what is about to be chosen before it changes. */
+  /** The first match a person could see. Many pages hold a hidden copy too, such as a menu for small screens. */
+  const locateVisible = (input: Target) =>
+    Effect.map(locate(input), (found) => found.filter({ visible: true }).first());
+
   const pointAt = Effect.fnUntraced(function* (
     input: Target,
     entry?: { kind: FeedEntry['kind']; detail?: string },
   ) {
-    const target = yield* locate(input);
+    const target = yield* locateVisible(input);
     const timeout = input.timeout ?? options.actionTimeout;
     yield* attempt(() => target.waitFor({ state: 'visible', timeout }));
     if (!onCamera) {
@@ -312,7 +317,7 @@ export const makeActor = Effect.fn('makeActor')(function* (
     if (selector === undefined) {
       return yield* fail(`drag needs \`${end}\` or \`${end}Point\``);
     }
-    const target = page.locator(selector).first();
+    const target = page.locator(selector).filter({ visible: true }).first();
     yield* attempt(() => target.scrollIntoViewIfNeeded());
     const box = yield* attempt(() => target.boundingBox());
     return box
@@ -457,26 +462,21 @@ export const makeActor = Effect.fn('makeActor')(function* (
         return {};
       }),
       waitFor: Effect.fnUntraced(function* (input: OpInput<'waitFor'>) {
-        const target = yield* locate(input);
-        yield* attempt(() =>
-          target.waitFor({ state: input.state ?? 'visible', timeout: input.timeout ?? 30_000 }),
-        );
+        const state = input.state ?? 'visible';
+        const target = yield* state === 'visible' || state === 'hidden'
+          ? locateVisible(input)
+          : Effect.map(locate(input), (all) => all.first());
+        yield* attempt(() => target.waitFor({ state, timeout: input.timeout ?? 30_000 }));
         return {};
       }),
       text: Effect.fnUntraced(function* (input: OpInput<'text'>) {
         const whole = input.selector === undefined && input.text === undefined;
-        const target = whole ? page.locator('body') : yield* locate(input);
+        const target = whole ? page.locator('body') : (yield* locate(input)).first();
         const text = yield* attempt(() => target.innerText());
         return { text: text.slice(0, input.limit ?? 4_000) };
       }),
       count: Effect.fnUntraced(function* (input: OpInput<'count'>) {
-        if (input.selector === undefined && input.text === undefined) {
-          return yield* fail('name what to count with `selector` or `text`');
-        }
-        const all =
-          input.selector === undefined
-            ? page.getByText(input.text ?? '', { exact: input.exact ?? false })
-            : page.locator(input.selector).filter(input.text === undefined ? {} : { hasText: input.text });
+        const all = yield* locate(input);
         return { count: yield* attempt(() => all.count()) };
       }),
       eval: Effect.fnUntraced(function* (input: OpInput<'eval'>) {

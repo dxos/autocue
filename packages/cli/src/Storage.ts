@@ -44,7 +44,7 @@ export const signRequest = (request: {
     'x-amz-date': time,
     ...(credentials.sessionToken ? { 'x-amz-security-token': credentials.sessionToken } : {}),
   };
-  const names = Object.keys(headers).sort();
+  const names = Object.keys(headers).toSorted();
   const canonical = [
     method,
     url.pathname,

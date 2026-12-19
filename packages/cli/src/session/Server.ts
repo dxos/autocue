@@ -87,7 +87,7 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
       }
       return isControlName(op)
         ? yield* control(op, input)
-        : yield* fail(`there is no op ${op}. Ops are ${Object.keys(Inputs).sort().join(', ')}.`);
+        : yield* fail(`there is no op ${op}. Ops are ${Object.keys(Inputs).toSorted().join(', ')}.`);
     }).pipe(
       Effect.flatMap((result) =>
         // Inside the recovery below: `eval` can return something JSON cannot hold.

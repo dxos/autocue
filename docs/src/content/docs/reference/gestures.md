@@ -24,7 +24,7 @@ Gestures marked with a target take these:
 | `exact`    | Match `text` whole, with the same capitals                                                                           |
 | `timeout`  | Milliseconds to wait for the target                                                                                  |
 
-When several elements match, the first is used. In a demo with [several people](../../guides/side-by-side/), gestures from the shell also take `peer`.
+When several elements match, the first one that is visible is used. In a demo with [several people](../../guides/side-by-side/), gestures from the shell also take `peer`.
 
 `label` sets what the feed calls the gesture, and `dwell` how long the cursor rests before it acts.
 
