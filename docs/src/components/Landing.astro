@@ -1,55 +1,11 @@
 ---
-import { Icon, LinkButton } from '@astrojs/starlight/components';
-import type { ComponentProps } from 'astro/types';
+import { LinkButton } from '@astrojs/starlight/components';
 
+import Features from './Features.astro';
 import Install from './Install.astro';
 import Showcase from './Showcase.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-const features: Array<{
-  icon: ComponentProps<typeof Icon>['name'];
-  title: string;
-  text: string;
-  href: string;
-}> = [
-  {
-    icon: 'laptop',
-    title: 'Any web app',
-    text: 'If it opens in a browser, Autocue can record it. Your app needs no plugin and no changes.',
-    href: '/guides/your-app/',
-  },
-  {
-    icon: 'forward-slash',
-    title: 'No dead air',
-    text: 'Pauses are cut short, but captions stay up long enough to read.',
-    href: '/guides/trimming/',
-  },
-  {
-    icon: 'document',
-    title: 'Captions you can turn off',
-    text: 'They are a track beside the video, on by default. Ask for a copy with them drawn in.',
-    href: '/guides/captions/',
-  },
-  {
-    icon: 'comment',
-    title: 'A voice-over',
-    text: 'Each step is spoken by your computer or by HeyGen, and the video waits for it.',
-    href: '/guides/voice-over/',
-  },
-  {
-    icon: 'random',
-    title: 'Several people at once',
-    text: 'Give each person a browser, and record them side by side.',
-    href: '/guides/side-by-side/',
-  },
-  {
-    icon: 'rocket',
-    title: 'A page you can publish',
-    text: 'Ask your agent to publish it from your Bluesky or other atproto account, or host it yourself.',
-    href: '/guides/sharing/#publish-it',
-  },
-];
 ---
 
 <div class="landing not-content">
@@ -74,18 +30,7 @@ const features: Array<{
   </section>
 
   <section>
-    <h2>Features</h2>
-    <div class="cards">
-      {features.map(({ icon, title, text, href }) => (
-        <article class="card">
-          <Icon name={icon} size="1.35rem" />
-          <h3>
-            <a href={`${base}${href}`}>{title}</a>
-          </h3>
-          <p>{text}</p>
-        </article>
-      ))}
-    </div>
+    <Features />
   </section>
 
   <section class="end">
@@ -108,7 +53,6 @@ const features: Array<{
   }
   h1,
   h2,
-  h3,
   p {
     margin: 0;
   }
@@ -165,59 +109,6 @@ const features: Array<{
   }
   .note a {
     color: var(--sl-color-text-accent);
-  }
-  .cards {
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 1rem;
-    margin-top: 2rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  }
-  .card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-    padding: 1.25rem;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.9rem;
-    background: var(--landing-panel);
-    transition: border-color 150ms;
-  }
-  .card:has(a):hover {
-    border-color: var(--sl-color-gray-3);
-  }
-  .card p {
-    font-size: var(--sl-text-sm);
-    line-height: 1.6;
-  }
-  .card :global(svg) {
-    margin-bottom: 0.5rem;
-    color: var(--sl-color-text-accent);
-  }
-  h3 {
-    font-size: 1.05rem;
-    font-weight: 600;
-  }
-  h3 a {
-    color: var(--sl-color-white);
-    text-decoration: none;
-  }
-  /* The whole card is the link. */
-  h3 a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  h3 a:focus-visible {
-    outline: none;
-  }
-  .card:has(a:focus-visible) {
-    outline: 2px solid var(--sl-color-accent);
-    outline-offset: 2px;
   }
   .end {
     padding: clamp(2rem, 6vw, 4rem) 1.5rem;

@@ -9,7 +9,7 @@ export const login = Command.make(
   'login',
   {
     account: Argument.String('handle').pipe(
-      Argument.withDescription('Your atproto handle, such as alice.bsky.social, or your DID'),
+      Argument.withDescription('Your handle, such as alice.bsky.social, or your DID'),
     ),
     browser: Flag.Boolean('browser').pipe(
       Flag.withDescription('Open the sign-in page. With --no-browser, autocue only prints its address'),
@@ -21,7 +21,7 @@ export const login = Command.make(
     yield* print(account, `signed in as ${account.handle ?? account.did}`);
   }),
 ).pipe(
-  Command.withDescription('Sign in to publish demos, with a Bluesky or other atproto account'),
+  Command.withDescription('Sign in to publish demos, with an Atmosphere account'),
   Command.withExamples([
     { command: 'autocue login alice.bsky.social', description: 'Sign in in your browser' },
   ]),
@@ -59,6 +59,6 @@ export const publish = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    'Publish a bundle for anyone to see, from your atproto account, and print its address',
+    'Publish a bundle for anyone to see, from your Atmosphere account, and print its address',
   ),
 );

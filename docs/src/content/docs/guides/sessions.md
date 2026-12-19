@@ -1,5 +1,5 @@
 ---
-title: Drive it by hand
+title: Drive a session from the shell
 description: Keep a session open and make one gesture at a time from the shell.
 ---
 

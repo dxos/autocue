@@ -17,7 +17,7 @@ import { exec } from './Exec.ts';
 import { COLLECTION } from './Wisp.ts';
 
 /**
- * Signs in to the person's own atproto account, over OAuth. The password goes to their server's page, never through
+ * Signs in to the person's own Atmosphere account, over OAuth. The password goes to their server's page, never through
  * here. What the server grants is kept in a file that only they can read.
  */
 

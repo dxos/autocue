@@ -23,7 +23,7 @@ It works with any app that opens in a browser. It needs no plugin, no change to 
 - **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
 - **Several people.** Each one gets a browser, recorded side by side.
-- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Bluesky or other atproto account with one command, or host it yourself.
+- **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded. Publish it from your Atmosphere account with one command, or host it yourself.
 
 ## Install
 
@@ -90,14 +90,14 @@ npx autocue preview
 | `open`, `do`, `run`, `status`, `abort`, `stop` | Drive a session that stays open                                        |
 | `trim`, `voices`, `compose`                    | Cut pauses, add a voice-over, put videos side by side                  |
 | `pack`, `preview`                              | Make the page, and look at it                                          |
-| `login`, `publish`, `logout`                   | Publish it at demo.autocue.dev, from your own atproto account          |
+| `login`, `publish`, `logout`                   | Publish it at demo.autocue.dev, from your own Atmosphere account       |
 | `upload`                                       | Or put it in an S3-compatible bucket                                   |
 
 `autocue <command> --help` lists every flag.
 
 ## Documentation
 
-The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo](https://autocue.dev/start/first-demo/), or go straight to [Flows](https://autocue.dev/guides/flows/), [Configuration](https://autocue.dev/reference/config/) or [Gestures](https://autocue.dev/reference/gestures/).
+The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo](https://autocue.dev/start/first-demo/), then [publish it](https://autocue.dev/start/publish/), or go straight to [Flows](https://autocue.dev/guides/flows/), [Configuration](https://autocue.dev/reference/config/) or [Gestures](https://autocue.dev/reference/gestures/).
 
 ## Work on Autocue
 

@@ -18,7 +18,7 @@ type Env = {
   LIMITER: RateLimit;
 };
 
-const GUIDE = 'https://autocue.dev/guides/sharing/#publish-it';
+const GUIDE = 'https://autocue.dev/start/publish/';
 
 const TYPES: Record<string, string> = {
   jpg: 'image/jpeg',

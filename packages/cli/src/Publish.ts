@@ -10,7 +10,7 @@ import { renderPage } from './Page.ts';
 import { readJson } from './Timeline.ts';
 import { Blob, COLLECTION, makeSite, MAX_FILES, Site, siteFiles } from './Wisp.ts';
 
-/** Publishes a bundle to the atproto account that is signed in, as a site that demo.autocue.dev and wisp.place show. */
+/** Publishes a bundle to the Atmosphere account that is signed in, as a site that demo.autocue.dev and wisp.place show. */
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html',

@@ -1,6 +1,6 @@
 ---
-title: Share a demo
-description: Make a page from a demo, then publish it, host it anywhere, or upload it to a bucket.
+title: The demo page
+description: What the page shows, and how to host it yourself or put several demos on it.
 ---
 
 ```bash
@@ -8,41 +8,15 @@ autocue pack
 autocue preview
 ```
 
-`pack` makes a folder of static files, called a bundle. Its `index.html` plays the video, with its chapters beside it. Open it from your disk, put it on any static host, or send it as a zip.
+`pack` makes a folder of static files, called a bundle. Its `index.html` plays the video, with its chapters beside it. Open it from your disk, publish it, host it, or send it as a zip.
 
 ## Publish it
 
-`publish` gives a bundle a public address at demo.autocue.dev. It uses your [atproto](https://atproto.com) account, which is the kind Bluesky has. Sign in once, with your handle:
+`autocue publish` gives the page a public address, from your Atmosphere account. See [Publish your demo](../../start/publish/).
 
-```bash
-autocue login alice.bsky.social
-```
+## Host it yourself
 
-Your browser opens your account's own page, where you enter your password and allow access. Autocue never sees the password. It asks to add and change `place.wisp.fs` records and their files, and it cannot post or read anything private. Then:
-
-```bash
-autocue publish
-```
-
-```text
-https://demo.autocue.dev/alice.bsky.social/plan-your-day/
-```
-
-The last part comes from the title. Pass `--name` to choose it. To publish a new version at the same address, pass `--replace`.
-
-:::caution
-Everything you publish is public, and others can keep copies. That includes the script, the spec, and the facts in the Recording tab.
-:::
-
-### Where it is kept
-
-The demo is in your own account, in the format that [wisp.place](https://wisp.place) uses for websites. demo.autocue.dev reads it from there, so it also works as a site at `https://sites.wisp.place/<handle>/<name>`.
-
-To take a demo down, delete its record. Autocue does not ask for permission to delete, so use a tool such as [PDSls](https://pdsls.dev): open your account, then `place.wisp.fs`, then the demo. Its page stops working within a minute.
-
-A sign-in can last about two weeks. When it ends, run `autocue login` again. `autocue logout` ends it sooner. The file that holds it is `~/.config/autocue/account.json`, and only you can read it.
-
-To report a demo that should not be on demo.autocue.dev, [open an issue](https://github.com/dxos/autocue/issues).
+Put the folder on any static host. It needs no server of its own. Safari plays the video only if the host answers range requests, and most do. For a bucket, see [Upload it](#upload-it-to-your-own-bucket).
 
 ## What the page shows
 

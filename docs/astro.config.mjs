@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://autocue.dev',
+  redirects: { '/guides/by-hand': '/guides/sessions/' },
   integrations: [
     starlight({
       title: 'Autocue',
@@ -18,7 +19,7 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start',
-          items: ['start/install', 'start/first-demo'],
+          items: ['start/install', 'start/first-demo', 'start/publish'],
         },
         {
           label: 'Guides',
@@ -32,8 +33,8 @@ export default defineConfig({
             'guides/ci',
             'guides/troubleshooting',
             {
-              label: 'By hand',
-              items: ['guides/without-an-agent', 'guides/flows', 'guides/by-hand', 'guides/record-yourself'],
+              label: 'Drive it manually',
+              items: ['guides/without-an-agent', 'guides/flows', 'guides/sessions', 'guides/record-yourself'],
             },
           ],
         },

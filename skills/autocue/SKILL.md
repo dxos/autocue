@@ -100,7 +100,7 @@ npx autocue pack
 `pack` needs the flow committed as it was recorded. Commit it and record again, or pass `--allow-dirty` for a draft. To put the page where others can open it, ask the person first, every time:
 
 ```bash
-npx autocue publish   # a public address at demo.autocue.dev, from their atproto (Bluesky) account
+npx autocue publish   # a public address at demo.autocue.dev, from their Atmosphere account
 npx autocue upload    # the bucket in the config
 ```
 

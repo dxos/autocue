@@ -69,4 +69,4 @@ The page has the video, its chapters, the script, and what it was recorded from.
 
 - [Set it up for your app](../your-app/), with a dev server, sign-in and a ready signal.
 - [Write better flows](../flows/).
-- [Share the page](../sharing/).
+- [Publish it](../../start/publish/#publish-it-without-an-agent).

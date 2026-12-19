@@ -1,0 +1,458 @@
+---
+import bundle from '../../public/demo/autocue.json';
+import captioned from '../assets/features/captions.webp';
+import pageDark from '../assets/features/page-dark.webp';
+import pageLight from '../assets/features/page-light.webp';
+
+/** What to ask an agent for, each beside what Autocue made of it. */
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+/** A session with waits in it, as it was recorded and as `trim --duration 15` left it. Seconds. */
+const take = {
+  recorded: 29.4,
+  kept: 11.6,
+  moving: [
+    [1.9, 2.2],
+    [7.1, 7.3],
+    [14.8, 15],
+    [23.2, 23.8],
+  ],
+  chapters: [
+    { title: 'Add a task', seconds: 5.6 },
+    { title: 'Tick it off', seconds: 3 },
+    { title: 'Share the list', seconds: 3 },
+  ],
+};
+const share = (seconds: number, of: number) => `${(100 * seconds) / of}%`;
+
+/** From `examples/todo/plan.flow.ts`. */
+const narration = [
+  { step: 'Add a task', line: 'Adding a task takes one line. Type it, and press Enter.' },
+  { step: 'Share the list', line: 'When the plan is ready, share the list with a link.' },
+];
+
+const prompt = bundle.demos[0].prompt
+  .replace(/\b([0-9a-f]{9})[0-9a-f]{31}\b/, '$1')
+  .split('\n')
+  .filter(Boolean)
+  .slice(0, 4);
+---
+
+<div class="features not-content">
+  <div class="intro">
+    <h2>Things to ask for</h2>
+    <p>
+      Autocue works with anything that opens in a browser.{' '}
+      <a href={`${base}/guides/your-app/`}>Your app needs no plugin and no changes.</a>
+    </p>
+  </div>
+
+  <article class="wide">
+    <div class="words">
+      <h3>
+        <a href={`${base}/guides/trimming/`}>“Cut it to 15 seconds.”</a>
+      </h3>
+      <p>Waits are cut short. Captions stay up long enough to read.</p>
+    </div>
+    <div class="picture trim">
+      <p>
+        Recorded <b>{take.recorded}s</b>, mostly waiting
+      </p>
+      <div class="bar raw">
+        {take.moving.map(([from, to]) => (
+          <i
+            style={{
+              left: share(from, take.recorded),
+              width: share(to - from, take.recorded),
+            }}
+          />
+        ))}
+      </div>
+      <p>
+        Trimmed <b>{take.kept}s</b>
+      </p>
+      <div class="bar cut" style={{ width: share(take.kept, take.recorded) }}>
+        {take.chapters.map(({ title, seconds }) => (
+          <span style={{ flexGrow: seconds }} title={title} />
+        ))}
+      </div>
+    </div>
+  </article>
+
+  <article>
+    <div class="words">
+      <h3>
+        <a href={`${base}/guides/captions/`}>“Draw the captions in.”</a>
+      </h3>
+      <p>
+        Captions are a track that viewers can turn off. For sites that ignore it, ask for a copy with them
+        drawn in.
+      </p>
+    </div>
+    <div class="picture captions">
+      <img src={captioned.src} width={captioned.width} height={captioned.height} alt="" loading="lazy" />
+      <span class="caption">
+        Add weekend plans<small>Type one and press Enter</small>
+      </span>
+      <button type="button" aria-pressed="true" aria-label="Captions">
+        CC
+      </button>
+    </div>
+  </article>
+
+  <article>
+    <div class="words">
+      <h3>
+        <a href={`${base}/guides/voice-over/`}>“Add a voice-over.”</a>
+      </h3>
+      <p>Your computer reads each step out, or HeyGen does. The video waits for it.</p>
+    </div>
+    <div class="picture voice">
+      {narration.map(({ step, line }) => (
+        <figure>
+          <figcaption>{step}</figcaption>
+          <blockquote>{line}</blockquote>
+        </figure>
+      ))}
+    </div>
+  </article>
+
+  <article class="wide">
+    <div class="words">
+      <h3>
+        <a href={`${base}/guides/side-by-side/`}>“Show Alice and Bob using it together.”</a>
+      </h3>
+      <p>Each person gets a browser of their own, recorded side by side.</p>
+    </div>
+    <div class="picture">
+      <video
+        loop
+        muted
+        playsinline
+        preload="none"
+        width="1280"
+        height="412"
+        poster={`${base}/features/together.jpg`}
+        src={`${base}/features/together.mp4`}
+        aria-label="Alice adds a task to a shared list, and Bob ticks it off"
+      ></video>
+    </div>
+  </article>
+
+  <article class="wide">
+    <div class="words">
+      <h3>
+        <a href={`${base}/start/publish/`}>“Publish it.”</a>
+      </h3>
+      <p>Your demo gets a page and a public address, from your Atmosphere account.</p>
+    </div>
+    <div class="picture page">
+      <p class="address">demo.autocue.dev/you/plan-the-weekend</p>
+      <img
+        class="light"
+        src={pageLight.src}
+        width={pageLight.width}
+        height={pageLight.height}
+        alt="The page, with the video and its chapters"
+        loading="lazy"
+      />
+      <img
+        class="dark"
+        src={pageDark.src}
+        width={pageDark.width}
+        height={pageDark.height}
+        alt="The page, with the video and its chapters"
+        loading="lazy"
+      />
+    </div>
+  </article>
+
+  <article>
+    <div class="words">
+      <h3>
+        <a href={`${base}/start/first-demo/#record-it-again-later`}>“Record it again.”</a>
+      </h3>
+      <p>When your app changes, paste the prompt from the page. It says which script and commit to use.</p>
+    </div>
+    <div class="picture again">
+      {prompt.map((line) => (
+        <p>{line}</p>
+      ))}
+    </div>
+  </article>
+</div>
+
+<script>
+  import { playInView } from './video';
+
+  for (const root of document.querySelectorAll('.features')) {
+    const video = root.querySelector('video');
+    if (video) {
+      playInView(video);
+    }
+    const button = root.querySelector<HTMLButtonElement>('.captions button');
+    button?.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+    });
+  }
+</script>
+
+<style>
+  .features {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h2,
+  h3,
+  p,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+  .intro {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  h2 {
+    color: var(--sl-color-white);
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+  p {
+    color: var(--sl-color-gray-2);
+    text-wrap: pretty;
+  }
+  .intro a {
+    color: var(--sl-color-text-accent);
+  }
+  article {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.9rem;
+    background: var(--landing-panel);
+    transition: border-color 150ms;
+  }
+  article:hover {
+    border-color: var(--sl-color-gray-3);
+  }
+  article:has(h3 a:focus-visible) {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  .words {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1.35rem 1.35rem 1.25rem;
+  }
+  .words p {
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+  }
+  h3 {
+    font-size: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  h3 a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  /* The whole card is the link. */
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  h3 a:focus-visible {
+    outline: none;
+  }
+  .picture {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    border-top: 1px solid var(--sl-color-gray-5);
+    background: var(--landing-code);
+  }
+  .picture img,
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  video {
+    flex: 1;
+    object-fit: cover;
+  }
+
+  .trim {
+    gap: 0.6rem;
+    padding: 1.5rem 1.35rem;
+  }
+  .trim p {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  .trim p + .bar + p {
+    margin-top: 0.9rem;
+  }
+  .trim b {
+    color: var(--sl-color-white);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
+    position: relative;
+    height: 2.5rem;
+    overflow: hidden;
+    border-radius: 0.4rem;
+  }
+  .raw {
+    background: repeating-linear-gradient(-45deg, var(--sl-color-gray-5) 0 1px, transparent 1px 7px);
+    box-shadow: inset 0 0 0 1px var(--sl-color-gray-5);
+  }
+  .raw i {
+    position: absolute;
+    inset-block: 0;
+    min-width: 3px;
+    background: var(--sl-color-accent);
+  }
+  .cut {
+    display: flex;
+    gap: 3px;
+  }
+  .cut span {
+    flex-basis: 0;
+    background: var(--sl-color-accent);
+  }
+
+  .captions {
+    position: relative;
+    display: block;
+    overflow: hidden;
+  }
+  .captions img {
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+  }
+  .caption {
+    position: absolute;
+    inset: auto 0 1.1rem;
+    width: max-content;
+    margin-inline: auto;
+    padding: 0.35rem 0.8rem;
+    border-radius: 0.4rem;
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .caption small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .captions:has([aria-pressed='false']) .caption {
+    visibility: hidden;
+  }
+  .captions button {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0.75rem 0.75rem auto;
+    padding: 0.3rem 0.55rem;
+    border: 0;
+    border-radius: 0.35rem;
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+    font: 700 0.75rem/1.2 var(--__sl-font);
+    cursor: pointer;
+  }
+  .captions button[aria-pressed='true'] {
+    background: var(--sl-color-accent);
+  }
+
+  .voice {
+    gap: 1.25rem;
+    padding: 1.5rem 1.35rem;
+  }
+  figcaption {
+    margin-bottom: 0.35rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  blockquote {
+    padding: 0.2rem 0 0.2rem 1rem;
+    border: 0;
+    border-inline-start: 3px solid var(--sl-color-accent);
+    color: var(--sl-color-white);
+    font-size: 1.05rem;
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+
+  .page {
+    justify-content: start;
+    padding: 1.35rem 1.35rem 0;
+  }
+  .address {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-bottom: 0;
+    border-radius: 0.6rem 0.6rem 0 0;
+    background: var(--landing-panel);
+    color: var(--sl-color-gray-2);
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .page img {
+    border: 1px solid var(--sl-color-gray-5);
+    border-bottom: 0;
+  }
+  :global([data-theme='light']) .page .dark,
+  :global([data-theme='dark']) .page .light {
+    display: none;
+  }
+
+  .again {
+    gap: 0.7rem;
+    padding: 1.5rem 1.35rem;
+  }
+  .again p {
+    color: var(--sl-color-gray-2);
+    font-family: var(--__sl-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 60rem) {
+    .features {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .intro {
+      grid-column: 1 / -1;
+    }
+    article {
+      grid-column: span 5;
+    }
+    .wide {
+      grid-column: span 7;
+    }
+  }
+</style>
