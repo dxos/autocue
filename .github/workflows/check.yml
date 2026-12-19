@@ -20,7 +20,7 @@ jobs:
       - run: npm install --global pnpm@12.21.0
       - run: pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
-      - run: pnpm --filter autocue-cli exec playwright install --with-deps chromium
+      - run: pnpm --filter @dxos/autocue exec playwright install --with-deps chromium
       - run: pnpm run check
       - run: pnpm test:e2e
       - run: pnpm run docs:build

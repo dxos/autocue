@@ -6,6 +6,6 @@
     "start": "node serve.mjs"
   },
   "devDependencies": {
-    "autocue-cli": "workspace:*"
+    "@dxos/autocue": "workspace:*"
   }
 }

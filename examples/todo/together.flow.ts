@@ -1,4 +1,4 @@
-import { defineFlow } from 'autocue-cli';
+import { defineFlow } from '@dxos/autocue';
 
 export default defineFlow({
   title: 'Plan it together',

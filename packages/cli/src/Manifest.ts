@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 
+import { Captions } from './Captions.ts';
 import { Recording } from './Timeline.ts';
 
 const optional = Schema.optionalKey;
@@ -36,7 +37,7 @@ export const BundledDemo = Schema.Struct({
   voice: optional(Schema.Boolean),
   videos: Schema.Array(Schema.Struct({ src: Schema.String, type: Schema.String })),
   poster: Schema.String,
-  captions: optional(Schema.String),
+  captions: optional(Captions),
   /** `at` is in seconds. */
   chapters: Schema.Array(Schema.Struct({ at: Schema.Finite, title: Schema.String })),
   recording: Recording,

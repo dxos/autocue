@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @autocue/player build && pnpm --filter autocue-cli build",
-    "package": "pnpm build && pnpm --filter autocue-cli pack --pack-destination .",
+    "build": "pnpm --filter @autocue/player build && pnpm --filter @dxos/autocue build",
+    "package": "pnpm build && pnpm --filter @dxos/autocue pack --pack-destination .",
     "test": "pnpm --filter \"./packages/*\" test",
-    "test:e2e": "pnpm --filter autocue-cli test:e2e",
+    "test:e2e": "pnpm --filter @dxos/autocue test:e2e",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "format": "oxfmt --write .",

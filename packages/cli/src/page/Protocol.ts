@@ -1,6 +1,5 @@
 /** What the session asks of the code it installs in the recorded page (`overlay.ts`). Types only. */
 
-export type CaptionPosition = 'top' | 'middle' | 'bottom';
 export type Colors = 'white-on-black' | 'black-on-white';
 export type FeedCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type Point = { x: number; y: number };
@@ -11,13 +10,10 @@ export type OverlayOptions = {
   feed: boolean;
   feedCorner: FeedCorner;
   colors: Colors;
-  captionBackground: number;
 };
 
-/** Everything that outlives a navigation, so a multi-page app keeps its caption and cursor from page to page. */
+/** Everything that outlives a navigation, so a multi-page app keeps its title and cursor from page to page. */
 export type OverlayState = {
-  caption?: Text | undefined;
-  captionPosition: CaptionPosition;
   band?: Text | undefined;
   speed: number;
   cursor?: Point | undefined;

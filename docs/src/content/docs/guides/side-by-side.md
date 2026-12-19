@@ -25,7 +25,7 @@ export default {
 
 `peer('Alice')` has every gesture, and that person's Playwright page as `.page`. Plain `demo` acts on the first person.
 
-The recordings start together and are put side by side, each with a name above it. Captions go in a band below, so they cover nobody's screen. Each browser is 1024 by 900 unless you set `viewport`.
+The recordings start together and are put side by side, each with a name above it. A title card goes across all of them. Each browser is 1024 by 900 unless you set `viewport`.
 
 ## Open someone later
 

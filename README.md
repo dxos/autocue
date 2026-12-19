@@ -1,6 +1,6 @@
 # Autocue
 
-Autocue records demos of web apps. You write the steps in a script, and it drives a real browser through them, with a visible cursor and captions. Then it cuts the pauses and gives you an MP4 with chapters, and a page to share it on.
+Autocue records demos of web apps. You write the steps in a script, and it drives a real browser through them, with a visible cursor. Then it cuts the pauses, and gives you an MP4 with chapters and captions, and a page to share it on.
 
 It works with any app that opens in a browser. It needs no plugin, no change to your app, and no particular framework.
 
@@ -21,23 +21,17 @@ autocue record demo.flow.mjs
 - **Scripts you can rerun.** A flow is a plain JavaScript or TypeScript object. Record it again after each release.
 - **Driving by hand.** Open a session and make one gesture at a time from the shell. Coding agents work this way too.
 - **Trimming.** Autocue keeps what moves and shortens what does not. A caption stays up long enough to read.
+- **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
 - **Several people.** Each one gets a browser, recorded side by side.
 - **A page to share.** One folder of static files, with the video, its chapters, the script, the spec and how it was recorded.
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 22.18 or later and [ffmpeg](https://ffmpeg.org). Autocue is not on npm yet, so build it from this repository with [pnpm](https://pnpm.io):
+You need [Node.js](https://nodejs.org) 22.18 or later and [ffmpeg](https://ffmpeg.org). Then, in your project:
 
 ```bash
-pnpm install
-pnpm run package
-```
-
-This writes `autocue-cli-0.1.0.tgz`. Install that file in your own project, and the browser with it:
-
-```bash
-npm install --save-dev /path/to/autocue-cli-0.1.0.tgz
+npm install --save-dev @dxos/autocue
 npx playwright install chromium
 ```
 

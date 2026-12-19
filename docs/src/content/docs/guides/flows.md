@@ -20,7 +20,7 @@ export default {
 };
 ```
 
-A flow can be JavaScript or TypeScript, and needs no import. For types in TypeScript, wrap it in `defineFlow` from `autocue-cli`.
+A flow can be JavaScript or TypeScript, and needs no import. For types in TypeScript, wrap it in `defineFlow` from `@dxos/autocue`.
 
 The title opens the video on a card. Leave it out for a video that starts at once.
 
@@ -62,7 +62,7 @@ By default, the step's name is the chapter, the caption and the voice-over. Chan
 },
 ```
 
-`caption: false` shows none, and `narration: false` says nothing.
+`caption: false` shows none, and `narration: false` says nothing. See [Captions](../captions/) for how they look.
 
 ## Make it work every time
 

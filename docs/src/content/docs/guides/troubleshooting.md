@@ -36,9 +36,9 @@ Each recording starts with an empty profile. See [Sign in](../../start/your-app/
 
 `autocue trim --report` shows how long each chapter is. See [Trim the pauses](../trimming/). A spinner or an animated background counts as motion. Hide it with `css`.
 
-## A menu closes when a caption appears
+## The captions are missing where I posted the video
 
-It should not, as captions take no focus and no clicks. If it does, set `caption: false` on that step, and please report it.
+Captions are a track, and some sites ignore it. Upload `captions.vtt` there too, or post the copy that `--burn-captions` writes. See [Captions](../captions/).
 
 ## The colours look wrong
 

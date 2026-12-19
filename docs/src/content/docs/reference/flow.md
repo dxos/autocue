@@ -43,11 +43,11 @@ A flow file has one default export, an object with these fields. Only `steps` is
 ## Types
 
 ```ts
-import { defineFlow } from 'autocue-cli';
+import { defineFlow } from '@dxos/autocue';
 
 export default defineFlow({
   steps: [{ name: 'Open the app', run: async ({ demo }) => demo.sleep({ ms: 500 }) }],
 });
 ```
 
-`autocue-cli` also exports the types `Flow`, `Step`, `StepContext`, `Demo` and `Peer`.
+`@dxos/autocue` also exports the types `Flow`, `Step`, `StepContext`, `Demo` and `Peer`.

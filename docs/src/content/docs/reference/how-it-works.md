@@ -7,7 +7,7 @@ description: What happens between a flow and a video.
 
 Autocue opens Chromium through [Playwright](https://playwright.dev), and asks it for a picture each time the page changes. It keeps the time of each one. A page that stands still sends nothing, so a long wait costs little.
 
-The cursor, captions and title are drawn in the page, in a shadow root that your styles cannot reach. It sits in the browser's top layer, above dialogs, and lets clicks through. Autocue adds it to each page before your own scripts run, so it survives navigation.
+The cursor and title are drawn in the page, in a shadow root that your styles cannot reach. It sits in the browser's top layer, above dialogs, and lets clicks through. Autocue adds it to each page before your own scripts run, so it survives navigation.
 
 When the recording stops, ffmpeg puts the pictures into a video, each lasting until the next one came. Autocue writes the timeline beside it.
 
@@ -25,9 +25,11 @@ Autocue reads the video as small grey pictures and compares them, to tell motion
 
 Each chapter and caption is then moved to where its frame landed. ffmpeg encodes the result once, from the recording.
 
+Captions are never in the recording. Autocue writes them as WebVTT, and puts the same track in the MP4. With `--burn-captions`, Chromium draws each one as a picture, and ffmpeg lays them over a copy.
+
 ## The page
 
-`pack` copies the files and puts their description into one HTML file, which has its own styles and script inside. It loads nothing from any other site, so it works offline and from a disk.
+`pack` copies the files and puts their description into one HTML file, which has its own styles and script inside. It is built with React and [DXOS React UI](https://www.npmjs.com/package/@dxos/react-ui), but your project does not install either. It loads nothing from any other site, so it works offline and from a disk.
 
 ## The code
 

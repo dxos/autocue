@@ -1,0 +1,282 @@
+---
+import { Icon, LinkButton } from '@astrojs/starlight/components';
+import type { ComponentProps } from 'astro/types';
+
+import Install from './Install.astro';
+import Showcase from './Showcase.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const ways: Array<{ title: string; text: string; href: string; code: string }> = [
+  {
+    title: 'Write a script',
+    text: 'A flow is a plain object in JavaScript or TypeScript. Commit it, and record it again after each release.',
+    href: '/guides/flows/',
+    code: '$ autocue record demo.flow.ts\n\u2713 1/3 Add a task\n\u2713 2/3 Finish a task\n\u2713 3/3 Share the list',
+  },
+  {
+    title: 'Let an agent drive',
+    text: 'Hold a session open and make one gesture at a time. Each one prints what it did, so an agent can choose the next.',
+    href: '/guides/agents/',
+    code: '$ autocue open\n$ autocue do click text="Share list"\n$ autocue do screenshot\n$ autocue stop',
+  },
+  {
+    title: 'Record yourself',
+    text: 'Use your own screen recorder and voice. Autocue moves the cursor and waits for your cue before each step.',
+    href: '/guides/record-yourself/',
+    code: '$ autocue open --manual\n$ autocue run demo.flow.ts\n  press play when you are ready',
+  },
+];
+
+const features: Array<{
+  icon: ComponentProps<typeof Icon>['name'];
+  title: string;
+  text: string;
+  href: string;
+}> = [
+  {
+    icon: 'laptop',
+    title: 'Any web app',
+    text: 'If it opens in a browser, Autocue can record it. Your app needs no plugin and no changes.',
+    href: '/start/your-app/',
+  },
+  {
+    icon: 'forward-slash',
+    title: 'No dead air',
+    text: 'What moves is kept. What stands still is cut short, but not before a caption can be read.',
+    href: '/guides/trimming/',
+  },
+  {
+    icon: 'document',
+    title: 'Captions you can turn off',
+    text: 'They are a track beside the video, on by default. Ask for a copy with them drawn in.',
+    href: '/guides/captions/',
+  },
+  {
+    icon: 'comment',
+    title: 'A voice-over',
+    text: 'Each step is spoken by your computer or by HeyGen, and the video waits for it.',
+    href: '/guides/voice-over/',
+  },
+  {
+    icon: 'random',
+    title: 'Several people at once',
+    text: 'Give each person a browser, and record them side by side.',
+    href: '/guides/side-by-side/',
+  },
+  {
+    icon: 'rocket',
+    title: 'A page to share',
+    text: 'The video, its chapters, the script and the spec, in one folder of static files.',
+    href: '/guides/sharing/',
+  },
+];
+---
+
+<div class="landing not-content">
+  <header>
+    <h1 id="_top">Demo videos of your web app, from a script</h1>
+    <p>
+      Write the steps once. Autocue records them in a real browser, cuts the pauses, and gives you a video
+      with chapters and captions.
+    </p>
+    <div class="actions">
+      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Record your first demo</LinkButton>
+      <LinkButton href={`${base}/start/install/`} variant="secondary">Read the docs</LinkButton>
+    </div>
+    <Install />
+  </header>
+
+  <section aria-label="A script and the video it makes">
+    <Showcase />
+    <p class="note">
+      The script on one side made the video on the other.
+      <a href={`${base}/demo/index.html`}>See the page that Autocue made for it</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>Three ways to record</h2>
+    <div class="ways">
+      {ways.map(({ title, text, href, code }) => (
+        <article>
+          <pre>
+              <code>{code}</code>
+            </pre>
+          <h3>
+            <a href={`${base}${href}`}>{title}</a>
+          </h3>
+          <p>{text}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section>
+    <h2>What you get</h2>
+    <div class="features">
+      {features.map(({ icon, title, text, href }) => (
+        <article>
+          <Icon name={icon} size="1.35rem" />
+          <h3>
+            <a href={`${base}${href}`}>{title}</a>
+          </h3>
+          <p>{text}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="end">
+    <h2>Record your app</h2>
+    <p>You need Node.js and ffmpeg. The first demo takes a config, a flow and two commands.</p>
+    <div class="actions">
+      <LinkButton href={`${base}/start/install/`} icon="right-arrow">Install Autocue</LinkButton>
+    </div>
+  </section>
+</div>
+
+<style>
+  .landing {
+    display: grid;
+    gap: clamp(4rem, 10vw, 7rem);
+    padding-block: clamp(1.5rem, 6vw, 4.5rem) 3rem;
+  }
+  section,
+  header {
+    min-width: 0;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1,
+  h2 {
+    color: var(--sl-color-white);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  h1 {
+    max-width: 16ch;
+    font-size: clamp(2.4rem, 1.4rem + 4.4vw, 4.5rem);
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
+    line-height: 1.15;
+  }
+  p {
+    color: var(--sl-color-gray-2);
+    text-wrap: pretty;
+  }
+  header,
+  .end {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    text-align: center;
+  }
+  header > p {
+    max-width: 38rem;
+    font-size: clamp(1.05rem, 1rem + 0.5vw, 1.3rem);
+    line-height: 1.5;
+  }
+  header + section {
+    margin-top: clamp(-3.5rem, -5vw, -1rem);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .note {
+    margin-top: 1rem;
+    font-size: var(--sl-text-sm);
+    text-align: center;
+  }
+  .note a {
+    color: var(--sl-color-text-accent);
+  }
+  .ways,
+  .features {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+  article {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.9rem;
+    background: var(--landing-panel);
+    transition: border-color 150ms;
+  }
+  article:hover {
+    border-color: var(--sl-color-gray-3);
+  }
+  article p {
+    font-size: var(--sl-text-sm);
+    line-height: 1.6;
+  }
+  article :global(svg) {
+    margin-bottom: 0.5rem;
+    color: var(--sl-color-text-accent);
+  }
+  h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  h3 a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  /* The whole card is the link. */
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  h3 a:focus-visible {
+    outline: none;
+  }
+  article:has(a:focus-visible) {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  pre {
+    display: flex;
+    overflow-x: auto;
+    min-height: 7.25rem;
+    margin: 0 0 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: 0.55rem;
+    background: var(--landing-code);
+    color: var(--sl-color-gray-2);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    line-height: 1.7;
+    white-space: pre;
+  }
+  .end {
+    padding: clamp(2rem, 6vw, 4rem) 1.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 1.25rem;
+    background:
+      radial-gradient(
+        circle at 50% 120%,
+        color-mix(in oklab, var(--sl-color-accent) 30%, transparent),
+        transparent 65%
+      ),
+      var(--landing-panel);
+  }
+</style>

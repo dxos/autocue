@@ -146,6 +146,7 @@ export const pack = Effect.fn('pack')(
         timeline.title ?? (flow ? path.basename(flow.file).replace(/(\.flow)?\.\w+$/, '') : 'Demo');
       const scriptUrl = flowPath && link(flowPath);
       const spec = yield* findSpec;
+      const { captions } = trimmed;
       return {
         directory,
         trimmed,
@@ -160,7 +161,15 @@ export const pack = Effect.fn('pack')(
           ...(trimmed.voice ? { voice: true } : {}),
           videos: trimmed.videos.map(({ format, file }) => ({ src: `${id}/${file}`, type: MIME[format] })),
           poster: `${id}/${trimmed.poster}`,
-          ...(trimmed.captions ? { captions: `${id}/${trimmed.captions}` } : {}),
+          ...(captions
+            ? {
+                captions: {
+                  ...captions,
+                  file: `${id}/${captions.file}`,
+                  ...(captions.burned ? { burned: `${id}/${captions.burned}` } : {}),
+                },
+              }
+            : {}),
           chapters: trimmed.chapters.map(({ ms, title }) => ({ at: ms / 1000, title })),
           recording,
           ...(flow && flowPath
@@ -197,7 +206,11 @@ export const pack = Effect.fn('pack')(
       demos.push(demo);
       yield* fs.makeDirectory(path.join(out, id));
       const { videos, poster, captions } = take.trimmed;
-      const names = [...videos.map(({ file }) => file), poster, ...(captions ? [captions] : [])];
+      const names = [
+        ...videos.map(({ file }) => file),
+        poster,
+        ...[captions?.file, captions?.burned].flatMap((name) => name ?? []),
+      ];
       for (const name of names) {
         yield* fs.copyFile(path.join(take.directory, name), path.join(out, id, name));
         files.push(`${id}/${name}`);

@@ -17,7 +17,7 @@ describe('record', () => {
 
   test('a flow becomes a trimmed video with chapters, captions and a page that plays it', async () => {
     const { ok, out } = workspace;
-    const printed = await ok('record', join(EXAMPLE, 'plan.flow.ts'), '--webm');
+    const printed = await ok('record', join(EXAMPLE, 'plan.flow.ts'), '--webm', '--burn-captions');
     assert.match(printed, /✓ 4\/4 Share the list/);
 
     const demo = json(join(out, 'demo.json'));
@@ -27,13 +27,24 @@ describe('record', () => {
     );
     assert.strictEqual(demo.chapters[0].ms, 0);
     assert.isBelow(demo.seconds, json(join(out, 'timeline.json')).seconds + 0.2);
-    assert.match(readFileSync(join(out, 'captions.vtt'), 'utf8'), /Add a task\nType it and press Enter/);
+    assert.match(
+      readFileSync(join(out, 'captions.vtt'), 'utf8'),
+      /<b>Add a task<\/b>\nType it and press Enter/,
+    );
     // The page's background, which a shift in colour would move. The app is asked for light mode.
     const pixel = await pixelOf(join(out, 'demo.mp4'), 1, 5, 5);
     assert.isTrue(
       [244, 245, 247].every((value, channel) => Math.abs(value - (pixel[channel] ?? 0)) <= 3),
       `background is ${pixel.join(', ')}`,
     );
+
+    // Only the copy has captions in its picture: the box behind the words darkens it.
+    const { width, height } = demo;
+    const under = [width / 2, height * 0.955] as const;
+    const [plain] = await pixelOf(join(out, 'demo.mp4'), 1, ...under);
+    const [burned] = await pixelOf(join(out, 'demo-captioned.mp4'), 1, ...under);
+    assert.isAbove(plain ?? 0, 200);
+    assert.isBelow(burned ?? 255, 180);
 
     await ok('pack', '--allow-dirty', '--zip');
     const browser = await chromium.launch();
@@ -43,9 +54,15 @@ describe('record', () => {
       page.on('pageerror', ({ message }) => errors.push(message));
       // Straight from the disk, as someone who unzips a bundle opens it.
       await page.goto(`file://${join(out, 'bundle/index.html')}`);
+      const caption = page.getByTestId('caption');
+      await caption.filter({ hasText: 'Type it and press Enter' }).waitFor();
+      await page.keyboard.press('c');
+      await caption.waitFor({ state: 'detached' });
       await page.getByRole('tab', { name: 'Spec' }).click();
       await page.getByRole('button', { name: /Share the list with a link/ }).click();
-      await page.locator('.code [aria-current=step]', { hasText: 'Share the list with a link' }).waitFor();
+      await page
+        .locator('[role=tabpanel] [aria-current=step]', { hasText: 'Share the list with a link' })
+        .waitFor();
       await page.waitForFunction((at) => {
         const video = document.querySelector('video');
         return video && !video.seeking && video.currentTime >= at;

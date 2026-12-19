@@ -12,6 +12,8 @@ autocue preview
 
 ## What the page shows
 
+Captions are on when the page opens. Viewers turn them off with the button under the video, or with `C`, and the page remembers. Beside the video are:
+
 - **Chapters**, to jump to a step.
 - **Spec**, when the flow names one. The line being shown is marked as the video plays.
 - **Recording**: when and where it was made, the commit, the browser, and the facts from your config.
@@ -21,6 +23,8 @@ autocue preview
 Press `?` on the page for its keyboard shortcuts. An address such as `index.html#plan-your-day:12` opens a demo at 12 seconds.
 
 All of this is public to anyone with the page. Check the Script and Recording tabs before you share it.
+
+**Download** has the video, its captions, and the whole bundle if you packed it with `--zip`.
 
 ## Commit the flow first
 

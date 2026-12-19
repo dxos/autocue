@@ -54,13 +54,13 @@ When several elements match, the first one that is visible is used. In a demo wi
 
 ## Tell the viewer
 
-| Gesture        | Inputs                                  | What it does                                                                          |
-| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `caption`      | `value`, `subtitle`, `position`, `hold` | Shows a caption. Steps of a flow show their own                                       |
-| `clearCaption` |                                         | Takes it away                                                                         |
-| `title`        | `value`, `subtitle`, `open`, `band`     | Shows a title card for `open` milliseconds. With `band`, it then stays across the top |
-| `note`         | `text`, `detail`                        | Adds a line to the feed                                                               |
-| `countdown`    | `from`, `wait`                          | Counts down. With `wait`, after someone presses play                                  |
+| Gesture        | Inputs                              | What it does                                                                          |
+| -------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `caption`      | `value`, `subtitle`, `hold`         | Starts a caption. Steps of a flow start their own                                     |
+| `clearCaption` |                                     | Ends it                                                                               |
+| `title`        | `value`, `subtitle`, `open`, `band` | Shows a title card for `open` milliseconds. With `band`, it then stays across the top |
+| `note`         | `text`, `detail`                    | Adds a line to the feed                                                               |
+| `countdown`    | `from`, `wait`                      | Counts down. With `wait`, after someone presses play                                  |
 
 ## Shape the recording
 

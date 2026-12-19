@@ -2,7 +2,7 @@ import type { FeedEntry, Installer, Overlay, OverlayOptions, OverlayState, Point
 import { STYLES } from './styles.ts';
 
 /**
- * The cursor, captions, titles, action feed and countdown, painted into the recorded page so every frame carries them.
+ * The cursor, titles, action feed and countdown, painted into the recorded page so every frame carries them.
  *
  * It lives in one `pointer-events: none` host under a shadow root: the app's styles cannot reach it, it cannot reach
  * them, and hit testing sees straight through it. The host is a manual popover, because a modal `<dialog>` is in the
@@ -11,7 +11,6 @@ import { STYLES } from './styles.ts';
 
 const FEED_MS = 3_500;
 const FEED_LENGTH = 4;
-const FADE_MS = 300;
 const OPENING_FADE_MS = 600;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -48,9 +47,6 @@ const write = (box: HTMLElement, text: Text) => {
   }
 };
 
-const same = (left?: Text, right?: Text) =>
-  left?.title === right?.title && left?.subtitle === right?.subtitle;
-
 const install = (options: OverlayOptions): Overlay => {
   const host = document.createElement('autocue-overlay');
   host.setAttribute('popover', 'manual');
@@ -69,17 +65,15 @@ const install = (options: OverlayOptions): Overlay => {
   })) {
     host.style.setProperty(name, value, 'important');
   }
-  // Closed, as text search looks into open ones, and would find a caption in place of the button it names.
+  // Closed, as text search looks into open ones, and would find a title in place of the button it names.
   const root = host.attachShadow({ mode: 'closed' });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLES);
   root.adoptedStyleSheets = [sheet];
 
   const layer = element(`layer ${options.colors}`);
-  layer.style.setProperty('--caption-alpha', String(options.captionBackground));
   const feed = element(`feed ${options.feedCorner.replace('-', ' ')}`);
   const band = element('band text');
-  const caption = element('caption text');
   const opening = element('opening text hidden');
   const speed = element('speed');
   const cursor = svg('cursor', '0 0 24 24', 'path', {
@@ -89,10 +83,10 @@ const install = (options: OverlayOptions): Overlay => {
     'stroke-width': '1.5',
     'stroke-linejoin': 'round',
   });
-  for (const node of [band, caption, opening, speed, cursor]) {
+  for (const node of [band, opening, speed, cursor]) {
     node.style.display = 'none';
   }
-  layer.append(band, feed, caption, opening, speed, cursor);
+  layer.append(band, feed, opening, speed, cursor);
   root.append(layer);
 
   /** Modals and popovers the host is already above; re-entering the top layer restarts transitions, so only for new ones. */
@@ -110,35 +104,6 @@ const install = (options: OverlayOptions): Overlay => {
       host.showPopover();
     }
     beneath = new Set(open);
-  };
-
-  let shown: Text | undefined;
-  let captionTimer: ReturnType<typeof setTimeout> | undefined;
-  const setCaption = (text: Text | undefined, animate: boolean) => {
-    if (same(text, shown)) {
-      return;
-    }
-    clearTimeout(captionTimer);
-    const replacing = shown !== undefined;
-    shown = text;
-    const show = () => {
-      caption.style.display = text ? '' : 'none';
-      if (text) {
-        write(caption, text);
-        if (animate) {
-          caption.classList.add('hidden');
-          // Reading layout commits the transparent state, so the next line fades in.
-          void caption.offsetHeight;
-        }
-        caption.classList.remove('hidden');
-      }
-    };
-    if (replacing && animate) {
-      caption.classList.add('hidden');
-      captionTimer = setTimeout(show, FADE_MS);
-    } else {
-      show();
-    }
   };
 
   const moveCursor = ({ x, y }: Point) => {
@@ -173,9 +138,6 @@ const install = (options: OverlayOptions): Overlay => {
 
   const overlay: Overlay = {
     update: (state: OverlayState, animate) => {
-      caption.classList.toggle('top', state.captionPosition === 'top');
-      caption.classList.toggle('middle', state.captionPosition === 'middle');
-      setCaption(state.caption, animate);
       band.style.display = state.band ? '' : 'none';
       if (state.band) {
         write(band, state.band);
@@ -189,16 +151,15 @@ const install = (options: OverlayOptions): Overlay => {
     open: (text, ms) => {
       const current = ++openings;
       write(opening, text);
-      // The title opens alone; the caption and band wait for it.
-      const waiting = [caption, band];
+      // The title opens alone; the band waits for it.
       opening.style.display = '';
-      waiting.forEach((node) => (node.style.visibility = 'hidden'));
+      band.style.visibility = 'hidden';
       void opening.offsetHeight;
       opening.classList.remove('hidden');
       setTimeout(() => {
         if (current === openings) {
           opening.classList.add('hidden');
-          waiting.forEach((node) => (node.style.visibility = ''));
+          band.style.visibility = '';
         }
       }, ms);
       setTimeout(() => {
@@ -286,7 +247,6 @@ const install = (options: OverlayOptions): Overlay => {
     clear: () => {
       openings++;
       opening.style.display = 'none';
-      caption.style.visibility = '';
       band.style.visibility = '';
       feed.replaceChildren();
       pending.clear();

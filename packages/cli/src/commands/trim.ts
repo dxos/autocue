@@ -30,6 +30,10 @@ export const trimFlags = {
     Flag.withDescription('Write a WebM beside the MP4'),
     Flag.withDefault(false),
   ),
+  burnCaptions: Flag.Boolean('burn-captions').pipe(
+    Flag.withDescription('Also write demo-captioned.mp4, for places that cannot show a caption track'),
+    Flag.withDefault(false),
+  ),
   voiceOver: Flag.Boolean('voice-over').pipe(
     Flag.withDescription("Speak each step's narration, making room for it"),
     Flag.withDefault(false),
@@ -65,6 +69,15 @@ export const runTrim = Effect.fnUntraced(function* (input: TrimInput) {
     maxStatic: Option.getOrUndefined(input.maxStatic),
     duration: Option.getOrUndefined(duration),
     width: Option.getOrUndefined(input.width),
+    captions:
+      config.captions === false
+        ? false
+        : {
+            position: config.captions?.position ?? 'bottom',
+            background: config.captions?.background ?? 0.6,
+            colors: config.captions?.colors ?? 'white-on-black',
+          },
+    burn: input.burnCaptions,
     voice: speak
       ? {
           name: pickVoice(input.voice, config.voice?.name),
@@ -77,6 +90,9 @@ export const runTrim = Effect.fnUntraced(function* (input: TrimInput) {
     yield* Console.error(
       `warning: ${seconds(result.demo.seconds)} is as near to --duration as trimming pauses gets. Use \`speed\` in the flow, or fewer steps.`,
     );
+  }
+  if (input.burnCaptions && !result.demo.captions?.burned) {
+    yield* Console.error('warning: there are no captions to burn in');
   }
   yield* print(
     { directory: out, ...result.demo },
@@ -119,6 +135,7 @@ export const trim = Command.make(
   Command.withExamples([
     { command: 'autocue trim', description: 'Write demo.mp4' },
     { command: 'autocue trim --duration 45-60', description: 'Aim for under a minute' },
+    { command: 'autocue trim --burn-captions', description: 'Also write a copy with captions drawn in' },
     { command: 'autocue trim --voice-over', description: "Speak each step's narration" },
   ]),
 );

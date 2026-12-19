@@ -10,6 +10,7 @@ export default defineConfig({
       title: 'Autocue',
       description: 'Record demos of any web app from a script.',
       customCss: ['./src/styles/custom.css'],
+      components: { SiteTitle: './src/components/SiteTitle.astro' },
       sidebar: [
         {
           label: 'Start',
@@ -22,6 +23,7 @@ export default defineConfig({
             'guides/by-hand',
             'guides/agents',
             'guides/trimming',
+            'guides/captions',
             'guides/voice-over',
             'guides/side-by-side',
             'guides/record-yourself',

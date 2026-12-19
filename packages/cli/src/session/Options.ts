@@ -22,10 +22,7 @@ export type SessionOptions = {
   theme: 'light' | 'dark';
   css?: string | undefined;
   browser: NonNullable<Config['browser']>;
-  captions: boolean;
-  captionPosition: 'top' | 'middle' | 'bottom';
-  captionBackground: number;
-  captionColors: 'white-on-black' | 'black-on-white';
+  titleColors: 'white-on-black' | 'black-on-white';
   feed?: Config['feed'];
   cadence: number;
   dwell: number;
@@ -42,7 +39,6 @@ export type SessionFlags = Pick<SessionOptions, 'out' | 'mode' | 'peers'> &
 
 export const resolveOptions = (config: Config, flags: SessionFlags): SessionOptions => {
   const manual = flags.mode === 'manual';
-  const captions = config.captions === false ? undefined : (config.captions ?? {});
   const side = flags.peers.length > 0;
   return {
     out: flags.out,
@@ -62,11 +58,7 @@ export const resolveOptions = (config: Config, flags: SessionFlags): SessionOpti
     theme: flags.theme ?? config.theme ?? 'light',
     css: config.css,
     browser: config.browser ?? {},
-    // Someone recording their own screen wants the product in frame, not captions about it.
-    captions: captions !== undefined && !manual,
-    captionPosition: captions?.position ?? 'bottom',
-    captionBackground: captions?.background ?? 0.6,
-    captionColors: captions?.colors ?? 'white-on-black',
+    titleColors: (config.captions || undefined)?.colors ?? 'white-on-black',
     feed: config.feed,
     cadence: config.cadence ?? 600,
     dwell: config.dwell ?? (manual ? 1_000 : 350),

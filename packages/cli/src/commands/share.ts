@@ -160,7 +160,6 @@ export const compose = Command.make(
         file: path.resolve(video),
         label: names[index]?.trim() ?? path.basename(video, path.extname(video)),
       })),
-      bands: [],
       out: file,
       fps: 25,
     });

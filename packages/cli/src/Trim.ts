@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
+import { burnCaptions, Captions, type CaptionStyle, placeCues, toVtt } from './Captions.ts';
 import { Ffmpeg } from './Ffmpeg.ts';
 import {
   fitPlan,
@@ -14,7 +15,6 @@ import {
 } from './Plan.ts';
 import { Speech } from './Speech.ts';
 import { chaptersOf, type Entry, readTimeline, type Timeline, writeJson } from './Timeline.ts';
-import { type Cue, toVtt } from './Vtt.ts';
 
 /**
  * Cuts the dead air out of a recording. Most of one is a still screen, while an agent decides what to do or a server
@@ -32,7 +32,7 @@ export const Demo = Schema.Struct({
   version: Schema.Literal(1),
   videos: Schema.NonEmptyArray(Schema.Struct({ format: Format, file: Schema.String })),
   poster: Schema.String,
-  captions: Schema.optionalKey(Schema.String),
+  captions: Schema.optionalKey(Captions),
   chapters: Schema.Array(Chapter),
   seconds: Schema.Finite,
   width: Schema.Finite,
@@ -85,25 +85,6 @@ export const placeChapters = (entries: ReadonlyArray<Entry>, plan: Plan): Readon
     .filter(({ text }) => text !== '')
     .map(({ ms, text }, index) => ({ ms: index === 0 ? 0 : plan.at(ms), title: text }));
 
-/** Subtitles: what the voice says when there is one, and otherwise what was shown on screen. */
-export const placeCues = (
-  entries: ReadonlyArray<Entry>,
-  plan: Plan,
-  lines: ReadonlyArray<{ ms: number; seconds: number; text: string }>,
-): ReadonlyArray<Cue> => {
-  if (lines.length > 0) {
-    return lines.map(({ ms, seconds, text }) => ({ startMs: ms, endMs: ms + seconds * 1000, text }));
-  }
-  const captions = entries.filter(({ kind }) => kind === 'caption');
-  return captions
-    .map(({ ms, text, subtitle }, index) => ({
-      startMs: plan.at(ms),
-      endMs: Math.min(plan.at(captions[index + 1]?.ms ?? Infinity), plan.seconds * 1000),
-      text: text && subtitle ? `${text}\n${subtitle}` : text,
-    }))
-    .filter(({ startMs, endMs, text }) => text !== '' && endMs > startMs);
-};
-
 const metadata = (chapters: ReadonlyArray<Chapter>, seconds: number, title: string | undefined) => {
   const escape = (text: string) => text.replace(/[=;#\\\n]/g, (character) => `\\${character}`);
   return [
@@ -142,6 +123,10 @@ export type TrimOptions = {
   duration?: Range | undefined;
   /** Scales the result down to this many pixels across. */
   width?: number | undefined;
+  /** How captions look, or false for none. */
+  captions: CaptionStyle | false;
+  /** Also write a copy with the captions drawn in. */
+  burn?: boolean | undefined;
   voice?: { name?: string | undefined; speed: number } | undefined;
 };
 
@@ -220,7 +205,13 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     });
     const plan = choosePlan({ ...input, minimums }, options.duration);
     const chapters = placeChapters(timeline.entries, plan);
-    const lines = clips.map(({ chapter, ...clip }) => ({ ...clip, ms: plan.at(marks[chapter]?.ms ?? 0) }));
+    const lines = clips.map((clip) => ({ ...clip, ms: plan.at(marks[clip.chapter]?.ms ?? 0) }));
+
+    const cues = options.captions ? placeCues(timeline.entries, plan, lines) : [];
+    const track = path.join(directory, 'captions.vtt');
+    yield* options.captions && cues.length > 0
+      ? fs.writeFileString(track, toVtt(cues, options.captions.position))
+      : fs.remove(track, { force: true });
 
     const size =
       options.width && options.width < width ? `,scale=${2 * Math.round(options.width / 2)}:-2` : '';
@@ -232,6 +223,8 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     const meta = path.join(work, 'metadata.txt');
     yield* fs.writeFileString(meta, metadata(chapters, plan.seconds, timeline.title));
 
+    // So that a downloaded MP4 still has captions to turn on in a video player.
+    const soft = (format: Format) => format === 'mp4' && cues.length > 0;
     const encode = (format: Format) => {
       const file = path.join(directory, `demo.${format}`);
       return ffmpeg
@@ -241,11 +234,15 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
           '-i',
           meta,
           ...lines.flatMap((line) => ['-i', line.file]),
+          ...(soft(format) ? ['-i', track] : []),
           '-filter_complex',
           filter,
           '-map',
           '[video]',
           ...(lines.length > 0 ? ['-map', '[audio]'] : []),
+          ...(soft(format)
+            ? ['-map', `${lines.length + 2}:s`, '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng']
+            : []),
           '-map_metadata',
           '1',
           '-map_chapters',
@@ -279,6 +276,8 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     yield* Effect.forEach(Format.literals, (format) =>
       fs.remove(path.join(directory, `demo.${format}`), { force: true }),
     );
+    const captioned = path.join(directory, 'demo-captioned.mp4');
+    yield* fs.remove(captioned, { force: true });
     const [first, ...rest] = options.formats;
     const main = yield* encode(first ?? 'mp4');
     const videos = [main, ...(yield* Effect.forEach(rest, encode))] as const;
@@ -301,16 +300,26 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
       poster,
     ]);
 
-    const cues = placeCues(timeline.entries, plan, lines);
-    const captions = path.join(directory, 'captions.vtt');
-    yield* cues.length > 0 ? fs.writeFileString(captions, toVtt(cues)) : fs.remove(captions, { force: true });
+    const burn = options.burn && options.captions && cues.length > 0 ? options.captions : undefined;
+    if (burn) {
+      yield* burnCaptions({ video: main.file, out: captioned, cues, style: burn });
+    }
 
     const result = yield* ffmpeg.probe(main.file);
     const demo: Demo = {
       version: 1,
       videos: [relative(main), ...videos.slice(1).map(relative)],
       poster: path.basename(poster),
-      ...(cues.length > 0 ? { captions: path.basename(captions) } : {}),
+      ...(options.captions && cues.length > 0
+        ? {
+            captions: {
+              file: path.basename(track),
+              ...options.captions,
+              cues,
+              ...(burn ? { burned: path.basename(captioned) } : {}),
+            },
+          }
+        : {}),
       chapters,
       seconds: result.seconds,
       width: result.width,

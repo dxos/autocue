@@ -30,8 +30,6 @@ jobs:
           include-hidden-files: true
 ```
 
-`npm ci` must be able to find Autocue. While it is not on npm, commit the package file to your repository or host it somewhere the job can reach.
-
 Set `serve` in the config, so that Autocue starts your app. `if: always()` keeps the screenshots and logs when a step fails.
 
 Leave out `espeak-ng` and `--voice-over` if you do not want a voice.

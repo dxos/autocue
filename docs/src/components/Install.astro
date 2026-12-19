@@ -1,0 +1,62 @@
+---
+const command = 'npm install --save-dev @dxos/autocue';
+---
+
+<div class="install not-content">
+  <code>
+    <span aria-hidden="true">$ </span>
+    {command}
+  </code>
+  <button type="button" data-command={command}>
+    Copy
+  </button>
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
+    button.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(button.dataset.command ?? '');
+      button.textContent = 'Copied';
+      setTimeout(() => (button.textContent = 'Copy'), 1_500);
+    });
+  }
+</script>
+
+<style>
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 100%;
+    padding: 0.4rem 0.4rem 0.4rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.6rem;
+    background: var(--landing-panel);
+  }
+  code {
+    overflow-x: auto;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-sm);
+    white-space: nowrap;
+    color: var(--sl-color-white);
+  }
+  span {
+    color: var(--sl-color-gray-3);
+    user-select: none;
+  }
+  button {
+    flex-shrink: 0;
+    min-width: 4.5rem;
+    padding: 0.35rem 0.75rem;
+    border: 0;
+    border-radius: 0.35rem;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--sl-color-gray-5);
+  }
+</style>

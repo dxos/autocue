@@ -7,7 +7,7 @@ description: Have each step spoken aloud, by your computer or by HeyGen.
 autocue record demo.flow.mjs --voice-over
 ```
 
-Each step's `narration` is spoken as its chapter starts. Without one, the step's name is spoken. When the words take longer than the step, the video holds still until they end, so nothing is cut off. What is said is also written to `captions.vtt`.
+Each step's `narration` is spoken as its chapter starts. Without one, the step's name is spoken. When the words take longer than the step, the video holds still until they end, so nothing is cut off. Where the voice speaks, the [captions](../captions/) show its words.
 
 To hear a change without recording again, run `autocue trim --voice-over` on the same take.
 

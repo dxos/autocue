@@ -73,7 +73,9 @@ Watch the result before you say it works. Look at frames:
 ffmpeg -v error -y -i .autocue/demo.mp4 -vf "fps=1,scale=480:-1,tile=4x4" -frames:v 1 .autocue/sheet.png
 ```
 
-Check that each caption matches the screen, that nothing private shows, and that the result of each step is visible. `autocue trim --report` gives the length of each chapter. `--duration 45-60` aims for a length, and `--voice-over` speaks each step.
+Check that the captions match the steps, that nothing private shows, and that the result of each step is visible. `autocue trim --report` gives the length of each chapter. `--duration 45-60` aims for a length, and `--voice-over` speaks each step.
+
+Captions are a track, so they are not in those frames: read `.autocue/captions.vtt`. If the video will go somewhere that shows no captions, such as a chat or a pull request, pass `--burn-captions` and send `.autocue/demo-captioned.mp4`.
 
 ## 5. Share
 

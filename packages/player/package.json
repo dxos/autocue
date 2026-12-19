@@ -6,16 +6,21 @@
   "license": "FSL-1.1-Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
-  "dependencies": {
-    "preact": "^11.3.0"
-  },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.6",
+    "@dxos/react-ui": "0.17.0",
+    "@dxos/ui-theme": "0.17.0",
+    "@effect/atom-react": "4.0.4",
+    "@phosphor-icons/core": "^2.1.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "effect": "4.0.4",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }

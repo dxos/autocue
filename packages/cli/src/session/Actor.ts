@@ -150,7 +150,7 @@ const tapConsole = (page: Page, file: string, peer: string | undefined) => {
 };
 
 /**
- * One browser and the gestures made in it, with the cursor and captions drawn over the page. A demo has one, or one for
+ * One browser and the gestures made in it, with the cursor drawn over the page. A demo has one, or one for
  * each of its `peers`.
  */
 export const makeActor = Effect.fn('makeActor')(function* (
@@ -183,10 +183,9 @@ export const makeActor = Effect.fn('makeActor')(function* (
   const overlayOptions: OverlayOptions = {
     feed: options.feed !== undefined,
     feedCorner: options.feed ?? 'top-right',
-    colors: options.captionColors,
-    captionBackground: options.captionBackground,
+    colors: options.titleColors,
   };
-  let state: OverlayState = { captionPosition: options.captionPosition, speed: 1 };
+  let state: OverlayState = { speed: 1 };
 
   /** Calls the overlay, installing it first on a page that does not have it yet. */
   const overlay = <Method extends keyof Overlay>(method: Method, ...args: Parameters<Overlay[Method]>) =>

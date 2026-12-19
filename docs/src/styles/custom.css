@@ -2,16 +2,36 @@
   --sl-color-accent-low: #0c2f42;
   --sl-color-accent: #0284c7;
   --sl-color-accent-high: #bae6fd;
+  --landing-panel: #1c1f26;
+  --landing-code: #12141a;
 }
 :root[data-theme='light'] {
   --sl-color-accent-low: #e0f2fe;
   --sl-color-accent: #0369a1;
   --sl-color-accent-high: #0c4a6e;
+  --landing-panel: #fff;
+  --landing-code: #f4f6f9;
 }
-.demo-video {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 10px;
+
+/* The landing page brings its own heading, and more width. */
+[data-has-hero] .hero {
+  display: none;
+}
+[data-has-hero] {
+  --sl-content-width: 72rem;
+}
+[data-has-hero] body {
+  background:
+    radial-gradient(
+      60rem 32rem at 50% -8rem,
+      color-mix(in oklab, var(--sl-color-accent) 26%, transparent),
+      transparent
+    ),
+    var(--sl-color-bg);
+  background-repeat: no-repeat;
+}
+[data-has-hero] .page > header {
+  border-bottom-color: transparent;
+  background: color-mix(in oklab, var(--sl-color-bg) 70%, transparent);
+  backdrop-filter: blur(12px);
 }

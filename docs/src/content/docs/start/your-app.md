@@ -7,7 +7,7 @@ Autocue knows nothing about your app except its address. A config file tells it 
 
 ```ts
 // autocue.config.ts
-import { defineConfig } from 'autocue-cli';
+import { defineConfig } from '@dxos/autocue';
 
 export default defineConfig({
   url: 'http://localhost:3000',
@@ -78,7 +78,7 @@ browser: { storageState: 'playwright/.auth/user.json' },
 css: '.chat-widget, .cookie-banner { display: none; }',
 ```
 
-Autocue draws its cursor and captions in a layer of their own, so your styles do not change them and theirs do not change your app. They work under a strict content security policy, and stay above dialogs.
+Autocue draws its cursor and titles in a layer of their own, so your styles do not change them and theirs do not change your app. They work under a strict content security policy, and stay above dialogs.
 
 ## Say what was recorded
 

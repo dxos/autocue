@@ -48,6 +48,7 @@ export const Config = Schema.Struct({
       storageState: optional(Schema.String),
     }),
   ),
+  /** Captions are a track beside the video. `background` and `colors` are for the copy with them drawn in. */
   captions: optional(
     Schema.Union([
       Schema.Literal(false),

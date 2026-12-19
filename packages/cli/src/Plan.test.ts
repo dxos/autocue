@@ -46,13 +46,13 @@ describe('Plan', () => {
     assert.strictEqual(plan.kept.length, 20 + 10 + 40);
   });
 
-  test('a chapter shorter than its voice-over holds a frame from before its caption fades, and the next starts later', () => {
+  test('a chapter shorter than its voice-over holds its last frame, and the next starts later', () => {
     const entries = [
       { ms: 0, kind: 'chapter' as const, text: 'One' },
       { ms: 1_000, kind: 'chapter' as const, text: 'Two' },
     ];
     const plan = makePlan(input(moves(20), { entries, minimums: [3, 0.5] }));
-    assert.deepStrictEqual(plan.holds, [{ frame: 5, frames: 20 }]);
+    assert.deepStrictEqual(plan.holds, [{ frame: 9, frames: 20 }]);
     assert.strictEqual(plan.at(1_000), 3_000);
     assert.strictEqual(plan.seconds, 4);
   });

@@ -41,7 +41,7 @@ export default {
 };
 ```
 
-Each step becomes a chapter, and its name is shown as a caption. `demo` has the gestures: click, type, scroll and [the others](../../reference/gestures/). The last line waits for the result, so the step cannot end before the viewer has seen it.
+Each step becomes a chapter, and its name is the caption. `demo` has the gestures: click, type, scroll and [the others](../../reference/gestures/). The last line waits for the result, so the step cannot end before the viewer has seen it.
 
 ## 4. Record it
 

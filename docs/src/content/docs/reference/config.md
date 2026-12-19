@@ -33,14 +33,14 @@ Paths are relative to the config file. Times are in milliseconds.
 | `browser.args`           |                                | Extra arguments for it                                |
 | `browser.storageState`   |                                | A Playwright storage state file, to start signed in   |
 
-## What is drawn
+## What the viewer sees
 
 | Setting               | Default            | What it does                                                                                            |
 | --------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
 | `captions`            |                    | `false` for none                                                                                        |
 | `captions.position`   | `'bottom'`         | Or `'top'`, or `'middle'`                                                                               |
-| `captions.background` | `0.6`              | How solid the panel is, from 0 to 1                                                                     |
-| `captions.colors`     | `'white-on-black'` | Or `'black-on-white'`                                                                                   |
+| `captions.background` | `0.6`              | How solid the box is, from 0 to 1                                                                       |
+| `captions.colors`     | `'white-on-black'` | Or `'black-on-white'`. Titles use it too                                                                |
 | `feed`                | off                | Corner for a running list of gestures: `'top-right'`, `'top-left'`, `'bottom-right'` or `'bottom-left'` |
 
 ## Timing

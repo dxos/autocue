@@ -61,7 +61,6 @@ export const Inputs = {
   caption: Schema.Struct({
     value: Schema.String,
     subtitle: optional(Schema.String),
-    position: optional(Schema.Literals(['top', 'middle', 'bottom'])),
     hold: optional(Schema.Finite),
   }),
   clearCaption: Schema.Struct({}),

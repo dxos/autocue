@@ -13,7 +13,8 @@ Autocue writes to `.autocue`, or to `--out`. Keep it out of git.
 | `timeline.json`                       | `record`, `stop` | When each chapter and caption started, and what was recorded    |
 | `demo.mp4`, `demo.webm`               | `record`, `trim` | The trimmed video                                               |
 | `demo.json`                           | `record`, `trim` | Its length, size and chapters                                   |
-| `captions.vtt`                        | `record`, `trim` | Captions, or the voice-over in writing                          |
+| `captions.vtt`                        | `record`, `trim` | The captions. The voice's words, where it speaks                |
+| `demo-captioned.mp4`                  | `record`, `trim` | A copy with the captions drawn in, from `--burn-captions`       |
 | `poster.jpg`                          | `record`, `trim` | A still, for a page to show before it plays                     |
 | `steps/`                              | `record`, `run`  | A screenshot of each step                                       |
 | `bundle/`                             | `pack`           | The page                                                        |
@@ -31,7 +32,13 @@ A new recording replaces the last one in the same directory. To keep both, use a
   "version": 1,
   "videos": [{ "format": "mp4", "file": "demo.mp4" }],
   "poster": "poster.jpg",
-  "captions": "captions.vtt",
+  "captions": {
+    "file": "captions.vtt",
+    "position": "bottom",
+    "background": 0.6,
+    "colors": "white-on-black",
+    "cues": [{ "start": 0, "end": 5.2, "text": "Add a task", "subtitle": "Type it and press Enter" }]
+  },
   "chapters": [
     { "ms": 0, "title": "Add a task" },
     { "ms": 6600, "title": "Finish a task" }
@@ -42,6 +49,8 @@ A new recording replaces the last one in the same directory. To keep both, use a
   "voice": true
 }
 ```
+
+With `--burn-captions`, `captions.burned` names the copy.
 
 ## A bundle
 

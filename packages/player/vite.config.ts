@@ -1,5 +1,48 @@
-import preact from '@preact/preset-vite';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { ThemePlugin } from '@dxos/ui-theme/plugin';
+import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+
+const PHOSPHOR = join(import.meta.dirname, 'node_modules/@phosphor-icons/core/assets');
+const ICONS = 'virtual:icons';
+const PLACEHOLDER = '__ICON_SPRITE__';
+
+/**
+ * Collects every icon named in a module that reaches the page, React UI's own included, into one sprite. React UI would
+ * otherwise ask the host for `/icons.svg`, which a bundle cannot count on.
+ */
+const iconSprite = (): Plugin => {
+  const names = new Set<string>();
+  const symbol = (icon: string) => {
+    const [, name, weight = 'regular'] = icon.split('--');
+    const file = join(PHOSPHOR, weight, `${name}${weight === 'regular' ? '' : `-${weight}`}.svg`);
+    if (!existsSync(file)) {
+      return [];
+    }
+    const body = readFileSync(file, 'utf8')
+      .replace(/^[\s\S]*?<svg[^>]*>/, '')
+      .replace(/<\/svg>\s*$/, '');
+    return [`<symbol id="${icon}" viewBox="0 0 256 256" fill="currentColor">${body}</symbol>`];
+  };
+  return {
+    name: 'icon-sprite',
+    resolveId: (id) => (id === ICONS ? `\0${ICONS}` : undefined),
+    load: (id) => (id === `\0${ICONS}` ? `export default ${JSON.stringify(PLACEHOLDER)};` : undefined),
+    transform: (code) => {
+      for (const [name] of code.matchAll(/ph--[a-z0-9-]+--(?:regular|bold|fill|light|thin|duotone)/g)) {
+        names.add(name);
+      }
+      return undefined;
+    },
+    // Every module has been read by now.
+    renderChunk: (code) => {
+      const sprite = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${[...names].toSorted().flatMap(symbol).join('')}</defs></svg>`;
+      return code.replace(new RegExp(`(["'\`])${PLACEHOLDER}\\1`), () => JSON.stringify(sprite));
+    },
+  };
+};
 
 /** Folds the script and styles into the page, so that a bundle opens straight from a disk, where modules do not load. */
 const singleFile = (): Plugin => ({
@@ -27,14 +70,30 @@ const singleFile = (): Plugin => ({
         delete bundle[name];
       }
     }
-    if (/(src|href)="[^"]*assets\//.test(html)) {
-      throw new Error('the page still refers to a separate file');
+    if (Object.keys(bundle).length > 1) {
+      throw new Error(`these are not in the page: ${Object.keys(bundle).join(', ')}`);
     }
     page.source = html;
   },
 });
 
 export default defineConfig({
-  plugins: [preact(), singleFile()],
-  build: { target: 'es2022', modulePreload: false, assetsInlineLimit: Number.MAX_SAFE_INTEGER },
+  resolve: {
+    // React UI's helpers import these Node modules, which its own packages stand in for in a browser.
+    alias: [
+      { find: /^(node:)?util$/, replacement: '@dxos/node-std/util' },
+      { find: /^(node:)?crypto$/, replacement: '@dxos/node-std/crypto' },
+    ],
+  },
+  plugins: [react(), iconSprite(), ThemePlugin(), singleFile()],
+  build: {
+    // The first with `light-dark()`. For older ones it is rewritten in a way that loses React UI's colours.
+    target: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+    modulePreload: false,
+    cssCodeSplit: false,
+    assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+    chunkSizeWarningLimit: 2_000,
+    reportCompressedSize: false,
+    rolldownOptions: { output: { codeSplitting: false } },
+  },
 });

@@ -6,7 +6,6 @@ import { compose } from '../Compose.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { type Flow, findStep, loadFlow, peerKey, type Peer, type Step, type StepContext } from '../Flow.ts';
 import { readCheckout } from '../Git.ts';
-import { CAPTION_FADE_MS } from '../Plan.ts';
 import { type Entry, type Recording, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
 import { VERSION } from '../Version.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
@@ -34,6 +33,7 @@ const LEFTOVERS = [
   'app.log',
   'bundle',
   'captions.vtt',
+  'demo-captioned.mp4',
   'demo.json',
   'demo.mp4',
   'demo.webm',
@@ -121,7 +121,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     }
     yield* everyone((actor) =>
       Effect.gen(function* () {
-        yield* actor.setState({ caption: undefined, band: undefined, speed: 1 });
+        yield* actor.setState({ band: undefined, speed: 1 });
         yield* actor.paint('clear');
         yield* actor.flush;
       }),
@@ -140,21 +140,13 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     actors.forEach((actor) => actor.setOnCamera(!value));
   };
 
-  /** Shows a caption on the page, or keeps it for the band under the panes when there are several. */
-  const showCaption = Effect.fnUntraced(function* (
-    caption: { title: string; subtitle?: string | undefined } | undefined,
-  ) {
-    if (options.captions && !together) {
-      yield* first.setState({ caption });
-    }
-  });
   const addEntry = (
     kind: Entry['kind'],
     text: string,
-    rest: { subtitle?: string | undefined; narration?: string | undefined; after?: number } = {},
+    rest: { subtitle?: string | undefined; narration?: string | undefined } = {},
   ) => {
     entries.push({
-      ms: now() + (rest.after ?? 0),
+      ms: now(),
       kind,
       text,
       ...(rest.subtitle === undefined ? {} : { subtitle: rest.subtitle }),
@@ -169,11 +161,12 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     if (value) {
       addEntry('title', value, { subtitle });
     }
-    if (!options.captions) {
+    // Someone recording their own screen wants the product in frame, not a title over it.
+    if (options.mode === 'manual') {
       return;
     }
     if (together) {
-      // It shows in the band under the panes, which is drawn later from the timeline.
+      // It is drawn across all the panes when they are put side by side.
       return yield* Effect.sleep(value ? open : 0);
     }
     const text = { title: value, subtitle };
@@ -195,27 +188,23 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       }
       return result;
     }),
-    caption: Effect.fnUntraced(function* ({ value, subtitle, position, hold }) {
+    caption: Effect.fnUntraced(function* ({ value, subtitle, hold }) {
       if (offCamera) {
         return {};
       }
       addEntry('caption', value, { subtitle });
-      if (position) {
-        yield* actor.setState({ captionPosition: position });
-      }
-      yield* showCaption({ title: value, subtitle });
       if (hold) {
         yield* Effect.sleep(hold);
       }
       return {};
     }),
-    clearCaption: Effect.fnUntraced(function* () {
-      if (!offCamera) {
-        addEntry('caption', '');
-        yield* showCaption(undefined);
-      }
-      return {};
-    }),
+    clearCaption: () =>
+      Effect.sync(() => {
+        if (!offCamera) {
+          addEntry('caption', '');
+        }
+        return {};
+      }),
     title: (input) => openTitle(input).pipe(Effect.as({})),
     speed: Effect.fnUntraced(function* ({ factor }) {
       if (!offCamera) {
@@ -478,16 +467,11 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       if (opening && title) {
         yield* openTitle({ value: title });
       }
-      // A chapter opens on its own caption, not on the last one fading out.
-      const after =
-        options.captions && !together && entries.some(({ kind }) => kind === 'caption') ? CAPTION_FADE_MS : 0;
       addEntry('chapter', step.name, {
-        after,
         narration: step.narration === false ? undefined : (step.narration ?? step.name),
       });
       const caption = step.caption === false ? '' : (step.caption ?? step.name);
-      addEntry('caption', caption, { subtitle: step.subtitle, after });
-      yield* showCaption(caption ? { title: caption, subtitle: step.subtitle } : undefined);
+      addEntry('caption', caption, { subtitle: step.subtitle });
       yield* runStep(step).pipe(Effect.catch(failed(index, step, false)));
       yield* Effect.sleep(step.pace ?? options.pace);
       rollback = entries.length;
@@ -594,7 +578,13 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     if (together) {
       yield* compose({
         panes: recorded.map(({ file, name }) => ({ file, label: name })),
-        bands: options.captions ? entries.filter(({ kind }) => kind !== 'chapter') : [],
+        // Each title stays up until something follows it.
+        titles: entries.flatMap(({ ms, kind, text, subtitle }, index) =>
+          kind === 'title' && text
+            ? [{ start: ms / 1000, end: (entries[index + 1]?.ms ?? at - started) / 1000, text, subtitle }]
+            : [],
+        ),
+        colors: options.titleColors,
         out: video,
         fps: options.fps,
       });

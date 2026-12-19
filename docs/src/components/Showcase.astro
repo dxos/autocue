@@ -1,0 +1,263 @@
+---
+import { Code } from 'astro:components';
+
+import bundle from '../../public/demo/autocue.json';
+
+/** The committed demo, beside the script that made it. Each step lights up as the video reaches it. */
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const [demo] = bundle.demos;
+const asset = (path: string) => `${base}/demo/${path}`;
+
+// A step is written over several lines, from `    {` to `    },`.
+const blocks: Array<{ lines: Array<string>; chapter: number }> = [{ lines: [], chapter: -1 }];
+for (const line of demo.script.source.trimEnd().split('\n')) {
+  if (line === '    {') {
+    blocks.push({ lines: [], chapter: -1 });
+  }
+  const block = blocks[blocks.length - 1];
+  block.lines.push(line);
+  const name = /^ {6}name: '(.*)',$/.exec(line)?.[1];
+  if (name !== undefined) {
+    block.chapter = demo.chapters.findIndex(({ title }) => title === name);
+  }
+  if (line === '    },') {
+    blocks.push({ lines: [], chapter: -1 });
+  }
+}
+const steps = blocks.filter(({ lines }) => lines.length > 0);
+---
+
+<div class="showcase not-content">
+  <figure class="script">
+    <figcaption>plan.flow.ts</figcaption>
+    <div class="code" tabindex="0" aria-label="The script of the demo">
+      {steps.map(({ lines, chapter }) => (
+        <div class="step" data-at={chapter < 0 ? undefined : demo.chapters[chapter].at}>
+          <Code
+            code={lines.join('\n')}
+            lang="ts"
+            themes={{ light: 'github-light', dark: 'github-dark' }}
+            defaultColor={false}
+          />
+        </div>
+      ))}
+    </div>
+  </figure>
+  <figure class="result">
+    <figcaption>demo.mp4</figcaption>
+    <video
+      controls
+      loop
+      muted
+      playsinline
+      preload="metadata"
+      width={demo.width}
+      height={demo.height}
+      poster={asset(demo.poster)}
+      src={asset(demo.videos[0].src)}
+    >
+      <track kind="captions" label="English" srclang="en" src={asset(demo.captions.file)} default />
+    </video>
+    <ol>
+      {demo.chapters.map(({ at, title }) => (
+        <li>
+          <button type="button" data-at={at}>
+            {title}
+          </button>
+        </li>
+      ))}
+    </ol>
+  </figure>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll('.showcase')) {
+    const video = root.querySelector('video');
+    const code = root.querySelector<HTMLElement>('.code');
+    const marked = [...root.querySelectorAll<HTMLElement>('[data-at]')];
+    if (!video || !code) {
+      continue;
+    }
+    const starts = [...new Set(marked.map(({ dataset }) => Number(dataset.at)))].toSorted((a, b) => a - b);
+    let shown: number | undefined;
+    const follow = () => {
+      const at = starts.findLast((start) => start <= video.currentTime + 0.05);
+      if (at === shown) {
+        return;
+      }
+      shown = at;
+      for (const element of marked) {
+        element.toggleAttribute('data-current', Number(element.dataset.at) === at);
+      }
+      const step = code.querySelector<HTMLElement>('.step[data-current]');
+      if (step) {
+        // Not `scrollIntoView`, which would move the page as well.
+        const top = step.offsetTop - (code.clientHeight - step.offsetHeight) / 2;
+        code.scrollTo({
+          top,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      }
+    };
+    video.addEventListener('timeupdate', follow);
+    for (const element of marked) {
+      element.addEventListener('click', () => {
+        video.currentTime = Number(element.dataset.at);
+        void video.play().catch(() => {});
+      });
+    }
+    // Safari also finds the track inside the MP4, and would show both.
+    const own = video.querySelector('track')?.track;
+    const hideOthers = () => {
+      for (const track of video.textTracks) {
+        if (track !== own) {
+          track.mode = 'disabled';
+        }
+      }
+    };
+    video.textTracks.addEventListener('addtrack', hideOthers);
+    hideOthers();
+    follow();
+
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let paused = false;
+      new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting && !paused) {
+            void video.play().catch(() => {});
+          } else if (!entry.isIntersecting) {
+            // Stays stopped if the viewer had stopped it.
+            paused = video.paused && video.currentTime > 0;
+            video.pause();
+          }
+        },
+        { threshold: 0.4 },
+      ).observe(video);
+    }
+  }
+</script>
+
+<style>
+  .showcase {
+    display: grid;
+    gap: 1rem;
+    align-items: stretch;
+  }
+  figure {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.9rem;
+    background: var(--landing-panel);
+  }
+  figcaption {
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-3);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+  }
+  .code {
+    position: relative;
+    overflow: auto;
+    height: 18rem;
+    padding-block: 0.75rem;
+  }
+  .step {
+    width: max-content;
+    min-width: 100%;
+    border-inline-start: 3px solid transparent;
+    opacity: 0.55;
+    transition:
+      opacity 250ms,
+      background-color 250ms;
+  }
+  .step[data-at] {
+    cursor: pointer;
+  }
+  .step[data-at]:hover {
+    opacity: 0.85;
+  }
+  .step[data-current],
+  .step[data-current]:hover {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in oklab, var(--sl-color-accent) 14%, transparent);
+    opacity: 1;
+  }
+  .step :global(pre) {
+    margin: 0;
+    padding: 0 1rem;
+    overflow: visible;
+    border: 0;
+    background: none !important;
+    font-size: 0.78rem;
+    line-height: 1.65;
+  }
+  .step :global(pre span) {
+    color: var(--shiki-dark);
+  }
+  :global([data-theme='light']) .step :global(pre span) {
+    color: var(--shiki-light);
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #000;
+  }
+  video::cue {
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+    font-family: var(--__sl-font);
+  }
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: auto 0 0;
+    padding: 0.5rem;
+    list-style: none;
+    counter-reset: chapter;
+  }
+  li {
+    counter-increment: chapter;
+  }
+  button {
+    padding: 0.3rem 0.7rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  button::before {
+    content: counter(chapter) '\2002';
+    color: var(--sl-color-gray-4);
+  }
+  button:hover {
+    color: var(--sl-color-white);
+  }
+  button[data-current] {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+  @media (min-width: 60rem) {
+    .showcase {
+      grid-template-columns: 5fr 7fr;
+    }
+    /* The video sets the height, and the script scrolls within it. */
+    .script {
+      position: relative;
+    }
+    .code {
+      position: absolute;
+      inset: 2.4rem 0 0;
+      height: auto;
+    }
+  }
+</style>

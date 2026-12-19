@@ -1,58 +1,21 @@
 import { Effect, FileSystem, Path } from 'effect';
-import { chromium } from 'playwright';
 
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
+import { draw, escapeHtml, FONT, textBox } from './Draw.ts';
 import { Ffmpeg } from './Ffmpeg.ts';
 
-/**
- * Tiles recordings side by side: a label over each, and captions in a band under all of them, which no one page could
- * show across the whole width.
- *
- * Chromium draws the text as images for ffmpeg to lay over, because many builds of ffmpeg have no `drawtext`.
- */
+/** Tiles recordings side by side, with a name over each. */
 
 export type Pane = { file: string; label: string };
-export type Band = { ms: number; text: string; subtitle?: string | undefined };
+/** A title across all the panes. Times are in seconds. */
+export type Title = { start: number; end: number; text: string; subtitle?: string | undefined };
 
 const COLOR = '#111111';
-const FONT = `'Helvetica Neue', Helvetica, Arial, sans-serif`;
-
-const escapeHtml = (text: string) =>
-  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-type Picture = { name: string; html: string; width: number; height: number };
-
-const draw = (directory: string, pictures: ReadonlyArray<Picture>) =>
-  Effect.tryPromise({
-    try: async () => {
-      const browser = await chromium.launch();
-      try {
-        const page = await browser.newPage();
-        for (const { name, html, width, height } of pictures) {
-          await page.setViewportSize({ width, height });
-          await page.setContent(html);
-          await page.screenshot({ path: `${directory}/${name}` });
-        }
-      } finally {
-        await browser.close();
-      }
-    },
-    catch: failedTo('draw the captions'),
-  });
-
-/** When each band shows, in seconds. Each gives way to the next, and an empty one clears the band. */
-export const bandSpans = (bands: ReadonlyArray<Band>, seconds: number) =>
-  bands
-    .map((band, index) => ({
-      band,
-      start: band.ms / 1000,
-      end: (bands[index + 1]?.ms ?? seconds * 1000) / 1000,
-    }))
-    .filter(({ band, start, end }) => band.text !== '' && end > start);
 
 export const compose = Effect.fn('compose')(function* (options: {
   panes: ReadonlyArray<Pane>;
-  bands: ReadonlyArray<Band>;
+  titles?: ReadonlyArray<Title>;
+  colors?: 'white-on-black' | 'black-on-white';
   out: string;
   fps: number;
 }): Effect.fn.Return<
@@ -63,7 +26,7 @@ export const compose = Effect.fn('compose')(function* (options: {
   const ffmpeg = yield* Ffmpeg;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { panes, out, fps } = options;
+  const { panes, out, fps, titles = [], colors = 'white-on-black' } = options;
   const media = yield* Effect.forEach(panes, ({ file }) => ffmpeg.probe(file), { concurrency: 'unbounded' });
   const [first] = media;
   if (!first || panes.length < 2) {
@@ -77,34 +40,34 @@ export const compose = Effect.fn('compose')(function* (options: {
   const unit = Math.max(1, Math.round(height / 900));
   const gap = 16 * unit;
   const header = 44 * unit;
-  const bands = bandSpans(options.bands, seconds);
-  const footer = bands.length > 0 ? (bands.some(({ band }) => band.subtitle) ? 110 : 80) * unit : 0;
   const fullWidth = panes.length * width + (panes.length - 1) * gap;
 
   return yield* Effect.gen(function* () {
     const directory = yield* fs
       .makeTempDirectoryScoped({ prefix: 'autocue-text-' })
       .pipe(Effect.mapError(failedTo('make a temporary directory')));
-    const style = `margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${COLOR};color:#fff;font:600 ${22 * unit}px ${FONT};text-align:center`;
-    const line = 'max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    yield* draw(directory, [
-      ...panes.map(({ label }, index) => ({
-        name: `label-${index}.png`,
-        width,
-        height: header,
-        html: `<body style="${style}"><div style="${line}">${escapeHtml(label)}</div></body>`,
-      })),
-      ...bands.map(({ band }, index) => ({
-        name: `band-${index}.png`,
+    const style = `margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:${COLOR};color:#fff;font:600 ${22 * unit}px ${FONT};text-align:center`;
+    const labels = panes.map(({ label }, index) => ({
+      file: path.join(directory, `label-${index}.png`),
+      width,
+      height: header,
+      html: `<body style="${style}"><div style="max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(label)}</div></body>`,
+    }));
+    const cards = titles.map(({ text, subtitle }, index) => ({
+      file: path.join(directory, `title-${index}.png`),
+      width: fullWidth,
+      height,
+      html: textBox({
+        text,
+        subtitle,
         width: fullWidth,
-        height: footer,
-        html: `<body style="${style}"><div style="${line};font-size:${30 * unit}px">${escapeHtml(band.text)}</div>${
-          band.subtitle
-            ? `<div style="${line};font-size:${19 * unit}px;font-weight:400;color:#aaa;margin-top:${6 * unit}px">${escapeHtml(band.subtitle)}</div>`
-            : ''
-        }</body>`,
-      })),
-    ]);
+        height,
+        position: 'middle',
+        colors,
+        background: 0.92,
+      }),
+    }));
+    yield* draw([...labels, ...cards]);
 
     const color = COLOR.replace('#', '0x');
     const graph: Array<string> = panes.map((_, index) =>
@@ -116,31 +79,20 @@ export const compose = Effect.fn('compose')(function* (options: {
         `pad=${width + (index < panes.length - 1 ? gap : 0)}:${height + header}:0:${header}:color=${color}[pane${index}]`,
       ].join(','),
     );
-    graph.push(
-      `${panes.map((_, index) => `[pane${index}]`).join('')}hstack=inputs=${panes.length},pad=iw:ih+${footer}:0:0:color=${color}[v0]`,
-    );
+    graph.push(`${panes.map((_, index) => `[pane${index}]`).join('')}hstack=inputs=${panes.length},null[v0]`);
     let last = 0;
     const over = (input: number, x: number, y: number, enable = '') => {
       graph.push(`[v${last}][${input}:v]overlay=${x}:${y}${enable}[v${++last}]`);
     };
     panes.forEach((_, index) => over(panes.length + index, index * (width + gap), 0));
-    bands.forEach(({ start, end }, index) =>
-      over(
-        2 * panes.length + index,
-        0,
-        header + height,
-        `:enable='between(t,${start.toFixed(3)},${end.toFixed(3)})'`,
-      ),
+    titles.forEach(({ start, end }, index) =>
+      over(2 * panes.length + index, 0, header, `:enable='between(t,${start.toFixed(3)},${end.toFixed(3)})'`),
     );
     graph.push(`[v${last}]format=yuv420p[out]`);
 
-    const images = [
-      ...panes.map((_, index) => path.join(directory, `label-${index}.png`)),
-      ...bands.map((_, index) => path.join(directory, `band-${index}.png`)),
-    ];
     yield* ffmpeg.run([
       ...panes.flatMap(({ file }) => ['-i', file]),
-      ...images.flatMap((file) => ['-i', file]),
+      ...[...labels, ...cards].flatMap(({ file }) => ['-i', file]),
       '-filter_complex',
       graph.join(';'),
       '-map',
@@ -162,6 +114,6 @@ export const compose = Effect.fn('compose')(function* (options: {
       '-y',
       out,
     ]);
-    return { seconds, width: fullWidth, height: header + height + footer };
+    return { seconds, width: fullWidth, height: header + height };
   }).pipe(Effect.scoped);
 });
