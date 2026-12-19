@@ -2,9 +2,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  // A host sets these, as the docs have no address of their own yet.
-  site: process.env.SITE_URL,
-  base: process.env.BASE_PATH,
+  site: 'https://autocue.dev',
   integrations: [
     starlight({
       title: 'Autocue',

@@ -8,9 +8,7 @@ import { AutocueError, fail, failedTo } from '../AutocueError.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { print, settings } from './shared.ts';
 
-const configTemplate = (
-  url: string,
-) => `// Every field: https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/config.md
+const configTemplate = (url: string) => `// Every field: https://autocue.dev/reference/config/
 export default {
   url: ${JSON.stringify(url)},
   // serve: { command: 'npm run dev' },

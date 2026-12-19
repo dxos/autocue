@@ -7,6 +7,7 @@
     "reference": "node scripts/cli-reference.mjs",
     "dev": "pnpm reference && astro dev",
     "build": "pnpm reference && astro build",
+    "deploy": "wrangler deploy",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -15,5 +16,8 @@
     "@dxos/autocue": "workspace:*",
     "astro": "^7.5.2",
     "sharp": "^0.34.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

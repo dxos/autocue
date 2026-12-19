@@ -88,14 +88,7 @@ npx autocue preview
 
 ## Documentation
 
-The docs site is in [`docs/`](docs). To read it on your computer:
-
-```bash
-pnpm install
-pnpm run docs
-```
-
-Start with [Your first demo](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/start/first-demo.md), or go straight to [Flows](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/guides/flows.md), [Configuration](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/config.md) or [Gestures](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/gestures.md).
+The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo](https://autocue.dev/start/first-demo/), or go straight to [Flows](https://autocue.dev/guides/flows/), [Configuration](https://autocue.dev/reference/config/) or [Gestures](https://autocue.dev/reference/gestures/).
 
 ## Work on Autocue
 
@@ -113,6 +106,8 @@ pnpm test:e2e
 ```
 
 `check` formats, lints, builds, type-checks and runs the unit tests. `test:e2e` records real videos, and takes about a minute.
+
+`pnpm run docs` serves the docs site on your computer, and `pnpm run docs:deploy` publishes it to autocue.dev with Wrangler.
 
 To try a change without building, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
 
