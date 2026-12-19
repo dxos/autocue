@@ -1,63 +1,71 @@
 {
   "format": "autocue@2",
-  "title": "Plan your day",
+  "title": "Plan the weekend",
   "demos": [
     {
-      "id": "plan-your-day",
-      "title": "Plan your day",
-      "description": "Add tasks, finish one, and share the list.",
-      "seconds": 9.56,
-      "width": 1440,
-      "height": 900,
+      "id": "weekend",
+      "title": "weekend",
+      "description": "Fill a weekend list, tick one off, see what is done, and share it.",
+      "seconds": 14.04,
+      "width": 1920,
+      "height": 1200,
       "videos": [
         {
-          "src": "plan-your-day/demo.mp4",
+          "src": "weekend/demo.mp4",
           "type": "video/mp4"
         }
       ],
-      "poster": "plan-your-day/poster.jpg",
+      "poster": "weekend/poster.jpg",
       "captions": {
-        "file": "plan-your-day/captions.vtt",
+        "file": "weekend/captions.vtt",
         "position": "bottom",
         "background": 0.6,
         "colors": "white-on-black",
         "cues": [
           {
-            "start": 2.52,
-            "end": 4.84,
-            "text": "Add a task",
-            "subtitle": "Type it and press Enter"
+            "start": 0,
+            "end": 7.08,
+            "text": "Add weekend plans",
+            "subtitle": "Type one and press Enter"
           },
           {
-            "start": 4.84,
-            "end": 7.16,
-            "text": "Finish a task",
-            "subtitle": "Then see only what is done"
+            "start": 7.08,
+            "end": 8.6,
+            "text": "Tick one off"
           },
           {
-            "start": 7.16,
-            "end": 9.56,
+            "start": 8.6,
+            "end": 10.68,
+            "text": "Show only what is done"
+          },
+          {
+            "start": 10.68,
+            "end": 14.04,
             "text": "Share the list",
-            "subtitle": "Anyone with the link can open it"
+            "subtitle": "Anyone with the link can see it"
           }
         ]
       },
       "chapters": [
         {
           "at": 0,
-          "title": "Add a task"
+          "title": "Add weekend plans"
         },
         {
-          "at": 4.84,
-          "title": "Finish a task"
+          "at": 7.08,
+          "title": "Tick one off"
         },
         {
-          "at": 7.16,
+          "at": 8.6,
+          "title": "Show only what is done"
+        },
+        {
+          "at": 10.68,
           "title": "Share the list"
         }
       ],
       "recording": {
-        "at": "2026-12-19T13:41:32.379Z",
+        "at": "2026-12-19T14:25:25.886Z",
         "autocue": "0.1.0",
         "url": "http://127.0.0.1:4321/",
         "browser": "Chromium 153.0.8010.12",
@@ -72,50 +80,20 @@
           "storage": "localStorage"
         },
         "details": {
-          "open tasks": "1 open"
+          "open tasks": "2 open"
         },
+        "repository": "https://github.com/dxos/autocue",
         "branch": "main",
-        "commit": "5df89887a6b9d2a88e1e6fe823c56ea4ae7cbd4c",
+        "commit": "f209c694201a7874323e0657f3cbd560e6763629",
         "directory": "examples/todo"
       },
       "script": {
-        "path": "examples/todo/plan.flow.ts",
-        "file": "plan-your-day/plan.flow.ts",
-        "source": "import { defineFlow } from '@dxos/autocue';\n\nexport default defineFlow({\n  title: 'Plan your day',\n  description: 'Add tasks, finish one, and share the list.',\n  spec: 'examples/todo/SPEC.md#Planning',\n  steps: [\n    {\n      name: 'Start with one task',\n      setup: true,\n      run: async ({ demo }) => {\n        await demo.fill({ selector: '[name=title]', value: 'Water the plants' });\n        await demo.press({ key: 'Enter' });\n      },\n    },\n    {\n      name: 'Add a task',\n      subtitle: 'Type it and press Enter',\n      narration: 'Adding a task takes one line. Type it, and press Enter.',\n      done: ({ page }) => page.getByText('Book the train').isVisible(),\n      run: async ({ demo }) => {\n        await demo.type({ selector: '[name=title]', value: 'Book the train' });\n        await demo.press({ key: 'Enter' });\n        await demo.waitFor({ text: 'Book the train' });\n      },\n    },\n    {\n      name: 'Finish a task',\n      subtitle: 'Then see only what is done',\n      run: async ({ demo, page }) => {\n        await demo.click({ selector: 'li input' });\n        await demo.click({ selector: '[data-filter=done]' });\n        await page.locator('li').first().waitFor();\n      },\n    },\n    {\n      name: 'Share the list',\n      subtitle: 'Anyone with the link can open it',\n      narration: 'When the plan is ready, share the list with a link.',\n      run: async ({ demo }) => {\n        await demo.click({ selector: '#share' });\n        await demo.waitFor({ selector: 'dialog[open]' });\n        await demo.sleep({ ms: 600 });\n        await demo.click({ selector: 'dialog button' });\n      },\n    },\n  ],\n});\n"
+        "path": "examples/todo/weekend.flow.mjs",
+        "file": "weekend/weekend.flow.mjs",
+        "source": "const task = (name) => `role=checkbox[name=\"${name}\"]`;\n\n// No title: its card would take seconds out of a demo that has to stay under 20.\nexport default {\n  description: 'Fill a weekend list, tick one off, see what is done, and share it.',\n  steps: [\n    {\n      name: 'Add weekend plans',\n      subtitle: 'Type one and press Enter',\n      run: async ({ demo }) => {\n        for (const value of ['Buy pancake mix', 'Fix the bike', 'Call Grandma']) {\n          await demo.type({ selector: 'role=textbox[name=\"New task\"]', value });\n          await demo.press({ key: 'Enter' });\n          await demo.waitFor({ selector: task(value) });\n        }\n      },\n    },\n    {\n      name: 'Tick one off',\n      run: async ({ demo }) => {\n        await demo.click({ selector: task('Buy pancake mix') });\n        await demo.waitFor({ text: '2 open' });\n      },\n    },\n    {\n      name: 'Show only what is done',\n      run: async ({ demo }) => {\n        await demo.click({ selector: '[data-filter=done]' });\n        await demo.waitFor({ selector: task('Fix the bike'), state: 'detached' });\n      },\n    },\n    {\n      name: 'Share the list',\n      subtitle: 'Anyone with the link can see it',\n      run: async ({ demo }) => {\n        await demo.click({ selector: 'role=button[name=\"Share list\"]' });\n        await demo.waitFor({ selector: 'role=textbox[name=\"Link\"]' });\n      },\n    },\n  ],\n};\n",
+        "url": "https://github.com/dxos/autocue/blob/f209c694201a7874323e0657f3cbd560e6763629/examples/todo/weekend.flow.mjs"
       },
-      "prompt": "Check out commit 5df89887a6b9d2a88e1e6fe823c56ea4ae7cbd4c (branch main).\n\nRecord the autocue demo \"Plan your day\" again.\n\n- Flow: examples/todo/plan.flow.ts, from the root of the repository\n- Run autocue in: examples/todo\n- Spec: examples/todo/SPEC.md#Planning\n- It was recorded at: Todo, local, http://127.0.0.1:4321/\n- storage: localStorage\n\nRun `autocue record` on the flow, watch the result, then run `autocue pack`.",
-      "spec": {
-        "path": "examples/todo/SPEC.md",
-        "section": "Planning",
-        "line": 3,
-        "lines": [
-          "## Planning",
-          "",
-          "- Add a task with the keyboard alone.",
-          "- Finish a task, and filter the list to see what is done.",
-          "- Share the list with a link."
-        ],
-        "steps": [
-          {
-            "name": "Add a task with the keyboard alone.",
-            "start": 2,
-            "end": 2,
-            "chapter": 0
-          },
-          {
-            "name": "Finish a task, and filter the list to see what is done.",
-            "start": 3,
-            "end": 3,
-            "chapter": 1
-          },
-          {
-            "name": "Share the list with a link.",
-            "start": 4,
-            "end": 4,
-            "chapter": 2
-          }
-        ]
-      }
+      "prompt": "Check out commit f209c694201a7874323e0657f3cbd560e6763629 (branch main) of https://github.com/dxos/autocue.\n\nRecord the autocue demo \"examples/todo/weekend.flow.mjs\" again.\n\n- Flow: examples/todo/weekend.flow.mjs, from the root of the repository\n- Run autocue in: examples/todo\n- It was recorded at: Todo, local, http://127.0.0.1:4321/\n- storage: localStorage\n\nRun `autocue record` on the flow, watch the result, then run `autocue pack`."
     }
   ]
 }

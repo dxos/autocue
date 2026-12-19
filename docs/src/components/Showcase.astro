@@ -3,7 +3,7 @@ import { Code } from '@astrojs/starlight/components';
 
 import bundle from '../../public/demo/autocue.json';
 
-/** The committed demo, beside the script that made it. Each step lights up as the video reaches it. */
+/** The committed demo, beside the prompt and the flow that made it. Both light up as the video reaches each part. */
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const [demo] = bundle.demos;
 const asset = (path: string) => `${base}/demo/${path}`;
@@ -25,19 +25,48 @@ for (const line of demo.script.source.trimEnd().split('\n')) {
   }
 }
 const steps = blocks.filter(({ lines }) => lines.length > 0);
+
+/** What Claude Code was asked, word for word, and the chapter that each part of it became. */
+const prompt: Array<{ text: string; chapter?: number }> = [
+  { text: 'Make a demo of this todo app. ' },
+  { text: 'Add a few things to a weekend list, ', chapter: 0 },
+  { text: 'tick one off, ', chapter: 1 },
+  { text: "show just what's done, ", chapter: 2 },
+  { text: 'then share the list. ', chapter: 3 },
+  { text: 'Keep it under 20 seconds.' },
+];
 ---
 
 <div class="showcase not-content">
-  <figure class="script">
-    <figcaption>plan.flow.ts</figcaption>
-    <div class="code" tabindex="0" aria-label="The script of the demo">
+  <div class="source">
+    <div class="tabs" role="tablist" aria-label="What made the video">
+      <button type="button" role="tab" id="tab-prompt" aria-controls="panel-prompt" aria-selected="true">
+        Prompt
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-flow"
+        aria-controls="panel-flow"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        Flow
+      </button>
+    </div>
+    <p class="prompt" role="tabpanel" id="panel-prompt" aria-labelledby="tab-prompt">
+      {prompt.map(({ text, chapter }) => (
+        <span data-at={chapter === undefined ? undefined : demo.chapters[chapter].at}>{text}</span>
+      ))}
+    </p>
+    <div class="code" role="tabpanel" id="panel-flow" aria-labelledby="tab-flow" tabindex="0" hidden>
       {steps.map(({ lines, chapter }) => (
         <div class="step" data-at={chapter < 0 ? undefined : demo.chapters[chapter].at}>
-          <Code code={lines.join('\n')} lang="ts" frame="none" />
+          <Code code={lines.join('\n')} lang="js" frame="none" />
         </div>
       ))}
     </div>
-  </figure>
+  </div>
   <figure class="result">
     <figcaption>demo.mp4</figcaption>
     <video
@@ -77,6 +106,17 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     }
     const starts = [...new Set(marked.map(({ dataset }) => Number(dataset.at)))].toSorted((a, b) => a - b);
     let shown: number | undefined;
+    const scrollToStep = () => {
+      const step = code.querySelector<HTMLElement>('.step[data-current]');
+      if (step && !code.hidden) {
+        // Not `scrollIntoView`, which would move the page as well.
+        const top = step.offsetTop - (code.clientHeight - step.offsetHeight) / 2;
+        code.scrollTo({
+          top,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      }
+    };
     const follow = () => {
       const at = starts.findLast((start) => start <= video.currentTime + 0.05);
       if (at === shown) {
@@ -86,21 +126,33 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
       for (const element of marked) {
         element.toggleAttribute('data-current', Number(element.dataset.at) === at);
       }
-      const step = code.querySelector<HTMLElement>('.step[data-current]');
-      if (step) {
-        // Not `scrollIntoView`, which would move the page as well.
-        const top = step.offsetTop - (code.clientHeight - step.offsetHeight) / 2;
-        code.scrollTo({
-          top,
-          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        });
-      }
+      scrollToStep();
     };
     video.addEventListener('timeupdate', follow);
     for (const element of marked) {
       element.addEventListener('click', () => {
         video.currentTime = Number(element.dataset.at);
         void video.play().catch(() => {});
+      });
+    }
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const choose = (chosen: HTMLButtonElement) => {
+      for (const tab of tabs) {
+        const on = tab === chosen;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        root.querySelector(`#${tab.getAttribute('aria-controls')}`)?.toggleAttribute('hidden', !on);
+      }
+      scrollToStep();
+    };
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener('click', () => choose(tab));
+      tab.addEventListener('keydown', ({ key }) => {
+        if (key === 'ArrowRight' || key === 'ArrowLeft') {
+          const other = tabs[(index + 1) % tabs.length];
+          choose(other);
+          other.focus();
+        }
       });
     }
     useOwnTrack(video);
@@ -115,6 +167,7 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     gap: 1rem;
     align-items: stretch;
   }
+  .source,
   figure {
     display: flex;
     flex-direction: column;
@@ -131,6 +184,58 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     color: var(--sl-color-gray-3);
     font-family: var(--__sl-font-mono);
     font-size: var(--sl-text-xs);
+  }
+  .tabs,
+  figcaption {
+    box-sizing: border-box;
+    height: 2.6rem;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding-inline: 0.35rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+  .tabs button {
+    margin-bottom: -1px;
+    padding: 0.6rem 0.65rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    line-height: 1.25;
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--sl-color-white);
+  }
+  .tabs button[aria-selected='true'] {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-white);
+  }
+  .prompt {
+    margin: 0;
+    padding: 1.5rem 1.35rem;
+    color: var(--sl-color-gray-3);
+    font-size: clamp(1.25rem, 1.05rem + 0.75vw, 1.65rem);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+  }
+  .prompt span {
+    transition: color 250ms;
+  }
+  .prompt [data-at] {
+    cursor: pointer;
+  }
+  .prompt [data-at]:hover,
+  .prompt [data-current] {
+    color: var(--sl-color-white);
+  }
+  [hidden] {
+    display: none;
   }
   .code {
     position: relative;
@@ -193,7 +298,7 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
   li {
     counter-increment: chapter;
   }
-  button {
+  li button {
     padding: 0.3rem 0.7rem;
     border: 0;
     border-radius: 0.4rem;
@@ -203,14 +308,14 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
     font-size: var(--sl-text-sm);
     cursor: pointer;
   }
-  button::before {
+  li button::before {
     content: counter(chapter) '\2002';
     color: var(--sl-color-gray-4);
   }
-  button:hover {
+  li button:hover {
     color: var(--sl-color-white);
   }
-  button[data-current] {
+  li button[data-current] {
     background: var(--sl-color-gray-6);
     color: var(--sl-color-white);
   }
@@ -219,12 +324,12 @@ const steps = blocks.filter(({ lines }) => lines.length > 0);
       grid-template-columns: 5fr 7fr;
     }
     /* The video sets the height, and the script scrolls within it. */
-    .script {
+    .source {
       position: relative;
     }
     .code {
       position: absolute;
-      inset: 2.4rem 0 0;
+      inset: 2.6rem 0 0;
       height: auto;
     }
   }

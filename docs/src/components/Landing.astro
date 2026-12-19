@@ -3,23 +3,9 @@ import { Icon, LinkButton } from '@astrojs/starlight/components';
 import type { ComponentProps } from 'astro/types';
 
 import Install from './Install.astro';
-import Prompt from './Prompt.astro';
 import Showcase from './Showcase.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-const others: Array<{ title: string; text: string; href: string }> = [
-  {
-    title: 'Write the script yourself',
-    text: 'It is a plain object in JavaScript or TypeScript, with a name and a function for each step.',
-    href: '/start/by-hand/',
-  },
-  {
-    title: 'Record yourself talking',
-    text: 'Use your own screen recorder and voice. Autocue drives the app while you talk.',
-    href: '/guides/record-yourself/',
-  },
-];
 
 const features: Array<{
   icon: ComponentProps<typeof Icon>['name'];
@@ -79,16 +65,12 @@ const features: Array<{
     <Install />
   </header>
 
-  <section aria-label="A script and the video it makes">
+  <section aria-label="A prompt, the flow it became and the video">
     <Showcase />
     <p class="note">
-      The script on one side made the video on the other.{' '}
-      <a href={`${base}/demo/index.html`}>See the page that Autocue made for it</a>.
+      Claude Code wrote the flow from the prompt.{' '}
+      <a href={`${base}/demo/index.html`}>See the page you can share</a>.
     </p>
-  </section>
-
-  <section aria-label="A prompt and the video it made">
-    <Prompt />
   </section>
 
   <section>
@@ -106,25 +88,10 @@ const features: Array<{
     </div>
   </section>
 
-  <section>
-    <h2>Without an agent</h2>
-    <div class="cards">
-      {others.map(({ title, text, href }) => (
-        <article class="card">
-          <h3>
-            <a href={`${base}${href}`}>{title}</a>
-          </h3>
-          <p>{text}</p>
-        </article>
-      ))}
-    </div>
-  </section>
-
   <section class="end">
-    <h2>Get started</h2>
-    <p>You need Node.js, ffmpeg and a coding agent that can run commands.</p>
+    <h2>Make a demo of your app</h2>
     <div class="actions">
-      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
+      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Get started</LinkButton>
     </div>
   </section>
 </div>
@@ -186,6 +153,10 @@ const features: Array<{
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.75rem;
+  }
+  /* Starlight leaves room for a button after it. */
+  .actions :global(a) {
+    margin: 0;
   }
   .note {
     margin-top: 1rem;
