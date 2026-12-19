@@ -3,7 +3,7 @@ title: Set it up for your app
 description: Start the app, know when it is ready, and sign in.
 ---
 
-Autocue knows nothing about your app except its address. A config file tells it the rest. It looks for `autocue.config.ts`, `.mts`, `.mjs`, `.js` or `.json` in the current directory and the ones above it, up to the root of the repository.
+Autocue opens your app in a browser and uses it as a person would, so the app's code does not have to change. All it needs is the address. A config file can tell it more. It looks for `autocue.config.ts`, `.mts`, `.mjs`, `.js` or `.json` in the current directory and the ones above it, up to the root of the repository.
 
 ```ts
 // autocue.config.ts
