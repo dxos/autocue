@@ -1,5 +1,6 @@
 import { Cause, Context, Effect, Schema } from 'effect';
 
+import icon from '../../../docs/public/icon.svg';
 import { bundleFiles, Manifest } from '../../cli/src/Manifest.ts';
 import { renderPage } from '../../cli/src/Page.ts';
 import { Site, siteFiles } from '../../cli/src/Wisp.ts';
@@ -112,7 +113,7 @@ const message = (status: number, text: string) =>
       headers: {
         ...COMMON,
         'content-type': 'text/html; charset=utf-8',
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
       },
     },
   );
@@ -124,6 +125,12 @@ const show = Effect.fn('show')(function* (request: Request) {
   }
   if (url.pathname === '/') {
     return Response.redirect(GUIDE, 302);
+  }
+  // Demo pages hold the icon, but Safari only takes one from an address, and other pages here have none.
+  if (url.pathname === '/favicon.ico') {
+    return new Response(icon, {
+      headers: { ...COMMON, 'cache-control': 'public, max-age=86400', 'content-type': 'image/svg+xml' },
+    });
   }
   const [actor = '', name = '', ...rest] = yield* Effect.try({
     try: () => decodeURIComponent(url.pathname.slice(1)).split('/'),

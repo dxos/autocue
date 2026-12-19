@@ -132,6 +132,10 @@ describe('publish', () => {
     );
 
     const video = readFileSync(join(BUNDLE, 'weekend/demo.mp4'));
+    const icon = await fetch(`${viewer}/favicon.ico`);
+    assert.strictEqual(icon.headers.get('content-type'), 'image/svg+xml');
+    assert.match(await icon.text(), /^<svg/);
+
     const part = await fetch(`${address}weekend/demo.mp4`, { headers: { range: 'bytes=100-199' } });
     assert.strictEqual(part.status, 206);
     assert.strictEqual(part.headers.get('content-range'), `bytes 100-199/${video.length}`);

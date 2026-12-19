@@ -1,10 +1,12 @@
 import * as Button from '@dxos/react-ui/Button';
-import * as Icon from '@dxos/react-ui/Icon';
 import * as Menu from '@dxos/react-ui/Menu';
 import * as Select from '@dxos/react-ui/Select';
 import * as Toolbar from '@dxos/react-ui/Toolbar';
 import { useEffect, useState } from 'react';
 
+import icon from '../../../docs/public/icon.svg?inline';
+import logoDark from '../../../docs/src/assets/logo-dark.svg?inline';
+import logoLight from '../../../docs/src/assets/logo-light.svg?inline';
 import type { Manifest } from '../../cli/src/Manifest.ts';
 import { Demo } from './Demo.tsx';
 import { parseHash } from './time.ts';
@@ -15,6 +17,21 @@ const download = (href: string) => {
   link.download = '';
   link.click();
 };
+
+const Logo = () => (
+  <a
+    href="https://autocue.dev"
+    target="_blank"
+    rel="noopener"
+    className="relative mx-2 shrink-0 rounded-sm outline-offset-4 focus-visible:outline-2 sm:-top-px"
+  >
+    <picture>
+      <source media="(width < 40rem)" srcSet={icon} />
+      <source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
+      <img src={logoLight} alt="Autocue" className="h-4 w-auto" />
+    </picture>
+  </a>
+);
 
 export const App = ({ manifest }: { manifest: Manifest }) => {
   const { demos, archive } = manifest;
@@ -41,8 +58,10 @@ export const App = ({ manifest }: { manifest: Manifest }) => {
       startAt={place.at ?? 0}
       header={(actions) => (
         <Toolbar.Root aria-label="Demo" classNames="h-10 shrink-0 border-b border-separator px-1">
-          <Icon.Icon icon="ph--film-strip--regular" classNames="mx-2" />
-          <h1 className="min-w-0 truncate font-medium">{manifest.title}</h1>
+          <Logo />
+          <h1 className="ms-1 min-w-0 truncate border-s border-separator ps-3 font-medium">
+            {manifest.title}
+          </h1>
           {manifest.publisher && (
             <span className="mx-2 min-w-0 truncate text-fg-muted">by {manifest.publisher}</span>
           )}

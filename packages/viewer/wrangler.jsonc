@@ -5,6 +5,7 @@
   "name": "autocue-demos",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  "rules": [{ "type": "Text", "globs": ["**/*.svg"], "fallthrough": true }],
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "demo.autocue.dev", "custom_domain": true }],
