@@ -10,7 +10,7 @@ import { renderPage } from './Page.ts';
 import { readJson } from './Timeline.ts';
 import { Blob, COLLECTION, makeSite, MAX_FILES, Site, siteFiles } from './Wisp.ts';
 
-/** Publishes a bundle to the atproto account that is signed in, as a site that demos.autocue.dev and wisp.place show. */
+/** Publishes a bundle to the atproto account that is signed in, as a site that demo.autocue.dev and wisp.place show. */
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -64,7 +64,7 @@ export const publishBundle = Effect.fn('publishBundle')(
     const path = yield* Path.Path;
     const { bundle } = options;
     const viewer = yield* Config.String('AUTOCUE_VIEWER_URL').pipe(
-      Config.withDefault('https://demos.autocue.dev'),
+      Config.withDefault('https://demo.autocue.dev'),
     );
     const packed = yield* readJson(Manifest, path.join(bundle, 'autocue.json')).pipe(
       Effect.mapError(() => fail(`${bundle} is not a bundle. Run \`autocue pack\` first.`)),

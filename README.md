@@ -90,7 +90,7 @@ npx autocue preview
 | `open`, `do`, `run`, `status`, `abort`, `stop` | Drive a session that stays open                                        |
 | `trim`, `voices`, `compose`                    | Cut pauses, add a voice-over, put videos side by side                  |
 | `pack`, `preview`                              | Make the page, and look at it                                          |
-| `login`, `publish`, `logout`                   | Publish it at demos.autocue.dev, from your own atproto account         |
+| `login`, `publish`, `logout`                   | Publish it at demo.autocue.dev, from your own atproto account          |
 | `upload`                                       | Or put it in an S3-compatible bucket                                   |
 
 `autocue <command> --help` lists every flag.
@@ -105,7 +105,7 @@ The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo]
 | ----------------- | ------------------------------------------------------------------------- |
 | `packages/cli`    | The CLI, written with [Effect](https://effect.website) 4 and `effect/cli` |
 | `packages/player` | The page that plays a demo, built into one HTML file                      |
-| `packages/viewer` | The Cloudflare Worker at demos.autocue.dev, which shows published demos   |
+| `packages/viewer` | The Cloudflare Worker at demo.autocue.dev, which shows published demos    |
 | `examples/todo`   | A plain web app that the tests and the docs record                        |
 | `skills/autocue`  | Instructions for coding agents, which `autocue init --skill` copies       |
 | `docs`            | The docs site, built with Starlight                                       |

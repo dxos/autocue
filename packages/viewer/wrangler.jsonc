@@ -7,7 +7,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "demos.autocue.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "demo.autocue.dev", "custom_domain": true }],
   "observability": { "enabled": true },
   "ratelimits": [
     // Requests by one address. A page asks for about ten files.

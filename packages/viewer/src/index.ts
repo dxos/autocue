@@ -58,7 +58,7 @@ const makePolicy = async () => {
 let policy: Promise<string> | undefined;
 
 /** Where the cache keeps things. Cloudflare asks for a host of one's own, and nothing is published under this path. */
-const CACHE = 'https://demos.autocue.dev/.cache';
+const CACHE = 'https://demo.autocue.dev/.cache';
 
 /** Keeps the answer to a question for a while, so that a page and its files ask it once. */
 const remember = async <T>(

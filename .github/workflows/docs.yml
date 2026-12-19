@@ -1,6 +1,6 @@
 name: Docs
 
-# Publishes the docs to autocue.dev, and the site that shows published demos to demos.autocue.dev.
+# Publishes the docs to autocue.dev, and the site that shows published demos to demo.autocue.dev.
 
 on:
   push:

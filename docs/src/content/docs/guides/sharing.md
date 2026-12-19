@@ -12,7 +12,7 @@ autocue preview
 
 ## Publish it
 
-`publish` gives a bundle a public address at demos.autocue.dev. It uses your [atproto](https://atproto.com) account, which is the kind Bluesky has. Sign in once, with your handle:
+`publish` gives a bundle a public address at demo.autocue.dev. It uses your [atproto](https://atproto.com) account, which is the kind Bluesky has. Sign in once, with your handle:
 
 ```bash
 autocue login alice.bsky.social
@@ -25,7 +25,7 @@ autocue publish
 ```
 
 ```text
-https://demos.autocue.dev/alice.bsky.social/plan-your-day/
+https://demo.autocue.dev/alice.bsky.social/plan-your-day/
 ```
 
 The last part comes from the title. Pass `--name` to choose it. To publish a new version at the same address, pass `--replace`.
@@ -36,13 +36,13 @@ Everything you publish is public, and others can keep copies. That includes the 
 
 ### Where it is kept
 
-The demo is in your own account, in the format that [wisp.place](https://wisp.place) uses for websites. demos.autocue.dev reads it from there, so it also works as a site at `https://sites.wisp.place/<handle>/<name>`.
+The demo is in your own account, in the format that [wisp.place](https://wisp.place) uses for websites. demo.autocue.dev reads it from there, so it also works as a site at `https://sites.wisp.place/<handle>/<name>`.
 
 To take a demo down, delete its record. Autocue does not ask for permission to delete, so use a tool such as [PDSls](https://pdsls.dev): open your account, then `place.wisp.fs`, then the demo. Its page stops working within a minute.
 
 A sign-in can last about two weeks. When it ends, run `autocue login` again. `autocue logout` ends it sooner. The file that holds it is `~/.config/autocue/account.json`, and only you can read it.
 
-To report a demo that should not be on demos.autocue.dev, [open an issue](https://github.com/dxos/autocue/issues).
+To report a demo that should not be on demo.autocue.dev, [open an issue](https://github.com/dxos/autocue/issues).
 
 ## What the page shows
 
