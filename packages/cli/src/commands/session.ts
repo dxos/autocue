@@ -228,7 +228,11 @@ export const run = Command.make(
     );
     yield* json ? Console.log(JSON.stringify(status, null, 2)) : Effect.void;
     if (status.state === 'failed') {
-      return yield* fail(`stopped at step ${status.next}. Fix it, then \`autocue run\` carries on from there.`);
+      // A step that failed has already been printed, with why. Anything else has only this.
+      const reason = status.results.some(({ ok }) => !ok) ? undefined : status.error;
+      return yield* fail(
+        reason ?? `stopped at step ${status.next}. Fix it, then \`autocue run\` carries on from there.`,
+      );
     }
     if (!json) {
       yield* Console.log(

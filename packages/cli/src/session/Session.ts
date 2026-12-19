@@ -6,6 +6,7 @@ import { compose } from '../Compose.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { type Flow, findStep, loadFlow, peerKey, type Peer, type Step, type StepContext } from '../Flow.ts';
 import { readCheckout } from '../Git.ts';
+import { CAPTION_FADE_MS } from '../Plan.ts';
 import { type Entry, type Recording, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
 import { VERSION } from '../Version.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
@@ -143,9 +144,13 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       yield* first.setState({ caption });
     }
   });
-  const addEntry = (kind: Entry['kind'], text: string, rest: { subtitle?: string | undefined; narration?: string | undefined } = {}) => {
+  const addEntry = (
+    kind: Entry['kind'],
+    text: string,
+    rest: { subtitle?: string | undefined; narration?: string | undefined; after?: number } = {},
+  ) => {
     entries.push({
-      ms: now(),
+      ms: now() + (rest.after ?? 0),
       kind,
       text,
       ...(rest.subtitle === undefined ? {} : { subtitle: rest.subtitle }),
@@ -393,13 +398,14 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       });
 
     if (input.restart) {
+      next = 0;
       advance({ state: 'replaying' });
       setOffCamera(true);
       yield* open(loaded.flow);
       for (const [index, step] of steps.slice(0, from).entries()) {
         advance({ current: index + 1 });
         const result = { step: index + 1, name: step.name, ok: true, replayed: true };
-        if (yield* isDone(step)) {
+        if (yield* isDone(step).pipe(Effect.catch(failed(index, step, true)))) {
           yield* add({ ...result, skipped: true });
           continue;
         }
@@ -437,11 +443,14 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       if (opening && title) {
         yield* openTitle({ value: title });
       }
+      // A chapter opens on its own caption, not on the last one fading out.
+      const after = options.captions && !together && entries.some(({ kind }) => kind === 'caption') ? CAPTION_FADE_MS : 0;
       addEntry('chapter', step.name, {
+        after,
         narration: step.narration === false ? undefined : (step.narration ?? step.name),
       });
       const caption = step.caption === false ? '' : (step.caption ?? step.name);
-      addEntry('caption', caption, { subtitle: step.subtitle });
+      addEntry('caption', caption, { subtitle: step.subtitle, after });
       yield* showCaption(caption ? { title: caption, subtitle: step.subtitle } : undefined);
       yield* runStep(step).pipe(
         Effect.catch(failed(index, step, false)),

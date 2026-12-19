@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { afterAll, assert, beforeAll, describe, test } from 'vitest';
+
+import { EXAMPLE, makeWorkspace, pixelOf, type Workspace } from './harness.ts';
+
+const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+
+describe('record', () => {
+  let workspace: Workspace;
+  beforeAll(async () => {
+    workspace = await makeWorkspace();
+  });
+  afterAll(() => workspace.dispose());
+
+  test('a flow becomes a trimmed video with chapters, captions and a page that plays it', async () => {
+    const { ok, out } = workspace;
+    const printed = await ok('record', join(EXAMPLE, 'plan.flow.ts'), '--webm');
+    assert.match(printed, /✓ 4\/4 Share the list/);
+
+    const demo = json(join(out, 'demo.json'));
+    assert.deepStrictEqual(
+      demo.chapters.map(({ title }: { title: string }) => title),
+      ['Add a task', 'Finish a task', 'Share the list'],
+    );
+    assert.strictEqual(demo.chapters[0].ms, 0);
+    assert.isBelow(demo.seconds, json(join(out, 'timeline.json')).seconds + 0.2);
+    assert.match(readFileSync(join(out, 'captions.vtt'), 'utf8'), /Add a task\nType it and press Enter/);
+    // The page's background, which a shift in colour would move. The app is asked for light mode.
+    const pixel = await pixelOf(join(out, 'demo.mp4'), 1, 5, 5);
+    assert.isTrue(
+      [244, 245, 247].every((value, channel) => Math.abs(value - (pixel[channel] ?? 0)) <= 3),
+      `background is ${pixel.join(', ')}`,
+    );
+
+    await ok('pack', '--allow-dirty', '--zip');
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const errors: Array<string> = [];
+      page.on('pageerror', ({ message }) => errors.push(message));
+      // Straight from the disk, as someone who unzips a bundle opens it.
+      await page.goto(`file://${join(out, 'bundle/index.html')}`);
+      await page.getByRole('tab', { name: 'Spec' }).click();
+      await page.getByRole('button', { name: /Share the list with a link/ }).click();
+      await page.locator('.code [aria-current=step]', { hasText: 'Share the list with a link' }).waitFor();
+      await page.waitForFunction((at) => {
+        const video = document.querySelector('video');
+        return video && !video.seeking && video.currentTime >= at;
+      }, demo.chapters[2].ms / 1000);
+      assert.deepStrictEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a voice-over adds sound and makes room for what it says', async ({ skip }) => {
+    const { run, ok, out } = workspace;
+    skip((await run('voices')).code !== 0, 'this machine has no system voice');
+    const before = json(join(out, 'demo.json')).seconds;
+    await ok('trim', '--voice-over');
+    const demo = json(join(out, 'demo.json'));
+    assert.isTrue(demo.voice);
+    assert.isAbove(demo.seconds, before);
+    assert.match(readFileSync(join(out, 'captions.vtt'), 'utf8'), /share the list with a link\./);
+    assert.isFalse(existsSync(join(out, 'demo.webm')), 'the video from the last trim is gone');
+  });
+
+  test('people in a flow each get a browser, side by side', async () => {
+    const { ok, out } = workspace;
+    await ok('record', join(EXAMPLE, 'together.flow.ts'));
+    const demo = json(join(out, 'demo.json'));
+    assert.strictEqual(demo.width, 800 * 2 + 16);
+    assert.isAbove(demo.height, 600);
+    assert.deepStrictEqual(
+      json(join(out, 'timeline.json')).peers.map(({ name }: { name: string }) => name),
+      ['Alice', 'Bob'],
+    );
+  });
+});

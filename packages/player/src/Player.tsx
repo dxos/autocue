@@ -36,8 +36,8 @@ export const Player = ({ demo, startAt, onTime, seekRef }: PlayerProps) => {
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
   const [muted, setMuted] = useState(false);
-  // Captions are already drawn into the picture. The track is the voice-over in writing, so it helps only with one.
-  const [captions, setCaptions] = useState(demo.voice ?? false);
+  // Off at first, as the picture already has captions drawn into it.
+  const [captions, setCaptions] = useState(false);
   const { chapters, seconds } = demo;
 
   const toggle = useCallback(() => {
@@ -144,7 +144,7 @@ export const Player = ({ demo, startAt, onTime, seekRef }: PlayerProps) => {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onRateChange={() => setRate(video.current?.playbackRate ?? 1)}
-        onSeeked={() => setTime(video.current?.currentTime ?? 0)}
+        onSeeking={() => setTime(video.current?.currentTime ?? 0)}
         onLoadedMetadata={() => startAt > 0 && seek(startAt)}
       >
         {demo.videos.map(({ src, type }) => (

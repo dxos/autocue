@@ -63,6 +63,9 @@ export type Plan = {
   at: (ms: number) => number;
 };
 
+/** How long one caption takes to give way to the next. */
+export const CAPTION_FADE_MS = 350;
+
 /** The first position in ascending `values` whose value is at least `value`. */
 const lowerBound = (values: ReadonlyArray<number>, value: number) => {
   let low = 0;
@@ -112,12 +115,15 @@ export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = []
   });
 
   const holds: Array<Hold> = [];
+  // The last moments before the next chapter show this one's caption fading, so the hold comes before them.
+  const fade = Math.ceil((CAPTION_FADE_MS / 1000) * fps);
   const starts = chaptersOf(entries).map(({ ms }) => lowerBound(kept, frameAt(ms)));
   starts.forEach((start, index) => {
     const end = starts[index + 1] ?? kept.length;
     const missing = Math.ceil((minimums[index] ?? 0) * fps) - (end - start);
     if (missing > 0 && kept.length > 0) {
-      holds.push({ frame: Math.max(0, end - 1), frames: missing });
+      const last = index + 1 < starts.length ? end - 1 - fade : end - 1;
+      holds.push({ frame: Math.max(0, start, last), frames: missing });
     }
   });
 
