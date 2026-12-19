@@ -48,19 +48,19 @@ export const sendFor = <S extends Schema.ConstraintDecoder<unknown>>(
     ),
   );
 
-/** Whether a session is open in `out`. Removes the file one leaves behind when it is killed. */
-export const isOpen = Effect.fn('isOpen')(function* (out: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const file = yield* sessionFile(out);
-  if (!(yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false)))) {
-    return false;
-  }
-  const open = yield* send(out, 'status').pipe(
+/** Whether a session answers in `out`. */
+export const isAnswering = (out: string) =>
+  send(out, 'status').pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false),
   );
+
+/** Whether a session is open in `out`. Removes the file one leaves behind when it is killed. */
+export const isOpen = Effect.fn('isOpen')(function* (out: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const open = yield* isAnswering(out);
   if (!open) {
-    yield* Effect.ignore(fs.remove(file));
+    yield* Effect.ignore(fs.remove(yield* sessionFile(out), { force: true }));
   }
   return open;
 });

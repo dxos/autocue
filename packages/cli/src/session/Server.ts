@@ -113,12 +113,14 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
   const url = `http://127.0.0.1:${address.port}`;
   const file = yield* sessionFile(out);
   yield* Effect.acquireRelease(
-    // Created empty with its permissions first, so the token is never in a file others can read.
+    // Empty with its permissions first, so the token is never in a file others can read. Then renamed, so a command
+    // that is waiting for the session never reads half of it.
     fs
-      .writeFileString(file, '', { mode: 0o600 })
+      .writeFileString(`${file}.new`, '', { mode: 0o600 })
       .pipe(
+        Effect.andThen(writeJson(`${file}.new`, { url, token, pid: process.pid })),
+        Effect.andThen(fs.rename(`${file}.new`, file)),
         Effect.mapError(failedTo(`write ${file}`)),
-        Effect.andThen(writeJson(file, { url, token, pid: process.pid })),
       ),
     () => Effect.ignore(fs.remove(file)),
   );

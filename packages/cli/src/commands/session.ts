@@ -8,7 +8,7 @@ import { Argument, Command, Flag } from 'effect/cli';
 import { fail, failedTo } from '../AutocueError.ts';
 import { serveApp } from '../DevServer.ts';
 import { loadFlow } from '../Flow.ts';
-import { isOpen, send, sendFor } from '../session/Client.ts';
+import { isAnswering, isOpen, send, sendFor } from '../session/Client.ts';
 import { Inputs, isOpName, parseAssignments, RunStatus, type StepResult, Take } from '../session/Ops.ts';
 import { resolveOptions } from '../session/Options.ts';
 import { serverLayer, serveSession } from '../session/Server.ts';
@@ -151,7 +151,7 @@ const detach = Effect.fnUntraced(function* (out: string) {
       ),
     );
   });
-  const answering = isOpen(out).pipe(
+  const answering = isAnswering(out).pipe(
     Effect.repeat({ schedule: Schedule.spaced('200 millis'), until: (open) => open }),
   );
   yield* Effect.raceFirst(answering, Deferred.await(exited));

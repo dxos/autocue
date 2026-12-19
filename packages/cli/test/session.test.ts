@@ -93,6 +93,13 @@ describe('session', () => {
     assert.match(await ok('run', '--restart', '--from', 'Last'), /- 1\/2 Add \(already done\)\n✓ 2\/2 Last/);
   });
 
+  test('init keeps the config that is already there', async () => {
+    const { ok, directory } = workspace;
+    assert.match(await ok('init'), /kept .*autocue\.config\.json.*\nwrote demo\.flow\.mjs/);
+    assert.isFalse(existsSync(join(directory, 'autocue.config.mjs')));
+    assert.match(await ok('record', 'demo.flow.mjs'), /✓ 2\/2 Read the page/);
+  });
+
   test('nothing without the token gets through', async () => {
     const { ok, out } = workspace;
     await ok('open');

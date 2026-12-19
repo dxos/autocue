@@ -55,8 +55,10 @@ export const init = Command.make(
   Effect.fnUntraced(function* ({ url, skill: skills }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    // Any config that already applies here stays the only one, as a second would win over it or be ignored.
+    const { configFile } = yield* settings;
     const files = [
-      { name: 'autocue.config.mjs', text: configTemplate(url) },
+      { name: configFile ? path.relative('.', configFile) : 'autocue.config.mjs', text: configTemplate(url) },
       { name: 'demo.flow.mjs', text: FLOW_TEMPLATE },
       ...(Option.isSome(skills)
         ? [{ name: path.join(skills.value, 'autocue', 'SKILL.md'), text: yield* skill }]
