@@ -8,7 +8,8 @@ export default defineConfig({
       title: 'Autocue',
       description: 'Describe a demo of your web app, and have your coding agent record it.',
       customCss: ['./src/styles/custom.css'],
-      components: { SiteTitle: './src/components/SiteTitle.astro' },
+      components: { Footer: './src/components/Footer.astro', SiteTitle: './src/components/SiteTitle.astro' },
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dxos/autocue' }],
       sidebar: [
         {
           label: 'Start',

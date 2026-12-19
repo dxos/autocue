@@ -1,0 +1,112 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const repository = 'https://github.com/dxos/autocue';
+
+const groups = [
+  {
+    title: 'Docs',
+    links: [
+      { label: 'Install', href: `${base}/start/install/` },
+      { label: 'Your first demo', href: `${base}/start/first-demo/` },
+      { label: 'Work with an agent', href: `${base}/guides/agents/` },
+      { label: 'Commands', href: `${base}/reference/commands/` },
+    ],
+  },
+  {
+    title: 'Project',
+    links: [
+      { label: 'GitHub', href: repository },
+      { label: 'npm', href: 'https://www.npmjs.com/package/@dxos/autocue' },
+      { label: 'Issues', href: `${repository}/issues` },
+      { label: 'MIT license', href: `${repository}/blob/main/LICENSE` },
+    ],
+  },
+  {
+    title: 'DXOS',
+    links: [
+      { label: 'dxos.org', href: 'https://dxos.org' },
+      { label: 'Bluesky', href: 'https://bsky.app/profile/dxos.org' },
+      { label: 'X', href: 'https://x.com/dxos_org' },
+    ],
+  },
+];
+---
+
+<Default />
+<div class="site-footer not-content">
+  <div class="about">
+    <p>
+      Autocue is made by <a href="https://dxos.org">DXOS</a>.
+    </p>
+    <a class="icon" href={repository} aria-label="Autocue on GitHub">
+      <Icon name="github" size="1.25rem" />
+    </a>
+  </div>
+  {groups.map(({ title, links }) => (
+    <nav aria-label={title}>
+      <h2>{title}</h2>
+      <ul>
+        {links.map(({ label, href }) => (
+          <li>
+            <a href={href}>{label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  ))}
+</div>
+
+<style>
+  .site-footer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 2rem 1.5rem;
+    margin-top: 3rem;
+    padding-block: 2.5rem 1rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+    font-size: var(--sl-text-sm);
+  }
+  .about {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+  p,
+  h2,
+  ul {
+    margin: 0;
+  }
+  p {
+    color: var(--sl-color-gray-3);
+  }
+  h2 {
+    margin-bottom: 0.75rem;
+    color: var(--sl-color-white);
+    font-size: inherit;
+    font-weight: 600;
+  }
+  ul {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  a {
+    color: var(--sl-color-gray-3);
+    text-decoration: none;
+  }
+  p a {
+    color: var(--sl-color-gray-2);
+    text-decoration: underline;
+  }
+  a:hover {
+    color: var(--sl-color-white);
+  }
+  .icon {
+    justify-self: start;
+    display: flex;
+  }
+</style>
