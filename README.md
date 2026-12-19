@@ -97,7 +97,7 @@ pnpm install
 pnpm run docs
 ```
 
-Start with [Your first demo](docs/src/content/docs/start/first-demo.md), or go straight to [Flows](docs/src/content/docs/guides/flows.md), [Configuration](docs/src/content/docs/reference/config.md) or [Gestures](docs/src/content/docs/reference/gestures.md).
+Start with [Your first demo](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/start/first-demo.md), or go straight to [Flows](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/guides/flows.md), [Configuration](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/config.md) or [Gestures](https://github.com/dxos/autocue/blob/main/docs/src/content/docs/reference/gestures.md).
 
 ## Work on Autocue
 
@@ -118,6 +118,17 @@ pnpm test:e2e
 
 To try a change without building, run the source from the example: `cd examples/todo && node ../../packages/cli/src/bin.ts record plan.flow.ts`.
 
+### Release
+
+GitHub Actions publishes to npm. To release, merge a change of `version` in `packages/cli/package.json`, then push a tag for it from `main`:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The workflow tests that commit, publishes it and writes a GitHub release. A version such as `0.2.0-beta.1` goes out as `@next`.
+
 ## License
 
-[FSL-1.1-Apache-2.0](LICENSE)
+[FSL-1.1-Apache-2.0](https://github.com/dxos/autocue/blob/main/LICENSE)

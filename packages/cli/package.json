@@ -1,9 +1,23 @@
 {
   "name": "@dxos/autocue",
   "version": "0.1.0",
-  "private": true,
   "description": "Record, trim, narrate and share demos of any web app, driven by an agent or a script.",
+  "keywords": [
+    "cli",
+    "demo",
+    "playwright",
+    "screen-recording",
+    "video",
+    "walkthrough"
+  ],
+  "homepage": "https://github.com/dxos/autocue#readme",
+  "bugs": "https://github.com/dxos/autocue/issues",
   "license": "FSL-1.1-Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dxos/autocue.git",
+    "directory": "packages/cli"
+  },
   "bin": {
     "autocue": "./dist/bin.js"
   },
@@ -19,6 +33,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node scripts/build-assets.mjs && tsc -p tsconfig.build.json && chmod +x dist/bin.js",

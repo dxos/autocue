@@ -8,3 +8,4 @@ packages/cli/assets/
 .env
 *.tgz
 docs/src/content/docs/reference/commands.md
+packages/cli/README.md

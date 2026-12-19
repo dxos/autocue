@@ -5,6 +5,8 @@ import { ThemePlugin } from '@dxos/ui-theme/plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { licenses } from './licenses.ts';
+
 const PHOSPHOR = join(import.meta.dirname, 'node_modules/@phosphor-icons/core/assets');
 const ICONS = 'virtual:icons';
 const PLACEHOLDER = '__ICON_SPRITE__';
@@ -70,8 +72,9 @@ const singleFile = (): Plugin => ({
         delete bundle[name];
       }
     }
-    if (Object.keys(bundle).length > 1) {
-      throw new Error(`these are not in the page: ${Object.keys(bundle).join(', ')}`);
+    const left = Object.keys(bundle).filter((name) => !['index.html', 'licenses.md'].includes(name));
+    if (left.length > 0) {
+      throw new Error(`these are not in the page: ${left.join(', ')}`);
     }
     page.source = html;
   },
@@ -85,7 +88,7 @@ export default defineConfig({
       { find: /^(node:)?crypto$/, replacement: '@dxos/node-std/crypto' },
     ],
   },
-  plugins: [react(), iconSprite(), ThemePlugin(), singleFile()],
+  plugins: [react(), iconSprite(), ThemePlugin(), licenses(), singleFile()],
   build: {
     // The first with `light-dark()`. For older ones it is rewritten in a way that loses React UI's colours.
     target: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
