@@ -8,6 +8,7 @@ export default defineConfig({
     starlight({
       title: 'Autocue',
       description: 'Describe a demo of your web app, and have your coding agent record it.',
+      favicon: '/icon.svg',
       logo: {
         dark: './src/assets/logo-dark.svg',
         light: './src/assets/logo-light.svg',
