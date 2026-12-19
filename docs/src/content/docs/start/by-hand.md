@@ -1,9 +1,9 @@
 ---
-title: Your first demo
-description: Record a web app from a script, in five steps.
+title: Write one yourself
+description: Write and record a demo without an agent, in five steps.
 ---
 
-You will record a few seconds of your own app, and open the result as a page. [Install Autocue](../install/) first.
+An agent can [write the script for you](../first-demo/). Writing one yourself is a good way to see how it works, and how to change what an agent wrote. [Install Autocue](../install/) first.
 
 ## 1. Start your app
 
@@ -51,7 +51,7 @@ autocue record demo.flow.mjs
 
 ```text
 ✓ 1/1 Add a task
-5.2s trimmed to 4.6s: /you/app/.autocue/demo.mp4
+recorded 5.2s, and made a demo of 4.6s: /you/app/.autocue/demo.mp4
 ```
 
 Open the video. If a step fails, Autocue prints why and saves a screenshot of that moment.

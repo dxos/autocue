@@ -18,6 +18,10 @@ export type Entry = typeof Entry.Type;
 export const SpeedChange = Schema.Struct({ ms: Schema.Finite, factor: Schema.Finite });
 export type SpeedChange = typeof SpeedChange.Type;
 
+/** A stretch the flow asked to stay on, with `pace`. Trimming leaves it alone. */
+export const Pause = Schema.Struct({ from: Schema.Finite, to: Schema.Finite });
+export type Pause = typeof Pause.Type;
+
 /** Where and how a take was recorded. */
 export const Recording = Schema.Struct({
   at: Schema.String,
@@ -58,6 +62,7 @@ export const Timeline = Schema.Struct({
   peers: optional(Schema.Array(Schema.Struct({ name: Schema.String, video: Schema.String }))),
   entries: Schema.Array(Entry),
   speed: Schema.Array(SpeedChange),
+  pauses: optional(Schema.Array(Pause)),
   recording: Recording,
 });
 export type Timeline = typeof Timeline.Type;

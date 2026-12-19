@@ -100,7 +100,7 @@ export const runTrim = Effect.fnUntraced(function* (input: TrimInput) {
   }
   yield* print(
     { directory: out, ...result.demo },
-    `${seconds(result.before)} trimmed to ${seconds(result.demo.seconds)}: ${out}/${result.demo.videos[0].file}`,
+    `recorded ${seconds(result.before)}, and made a demo of ${seconds(result.demo.seconds)}: ${out}/${result.demo.videos[0].file}`,
   );
 });
 

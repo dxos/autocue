@@ -8,20 +8,20 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Autocue',
-      description: 'Record demos of any web app from a script.',
+      description: 'Describe a demo of your web app, and have your coding agent record it.',
       customCss: ['./src/styles/custom.css'],
       components: { SiteTitle: './src/components/SiteTitle.astro' },
       sidebar: [
         {
           label: 'Start',
-          items: ['start/install', 'start/first-demo', 'start/your-app'],
+          items: ['start/install', 'start/first-demo', 'start/by-hand', 'start/your-app'],
         },
         {
           label: 'Guides',
           items: [
+            'guides/agents',
             'guides/flows',
             'guides/by-hand',
-            'guides/agents',
             'guides/trimming',
             'guides/captions',
             'guides/voice-over',

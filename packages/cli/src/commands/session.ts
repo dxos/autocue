@@ -296,6 +296,9 @@ export const status = Command.make(
   {},
   Effect.fnUntraced(function* () {
     const { out } = yield* settings;
+    if (!(yield* isOpen(out))) {
+      return yield* print({ state: 'closed' }, `no session is open in ${out}`);
+    }
     const status = yield* sendFor(RunStatus, out, 'status');
     const lines = [
       status.state === 'idle' ? 'open, with no flow run yet' : `${status.state}: ${status.file}`,

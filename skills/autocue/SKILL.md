@@ -27,7 +27,7 @@ npx autocue do text selector=main
 npx autocue stop
 ```
 
-`open` returns at once and leaves the browser running. Read the screenshot: its path is printed. `text` and `count` read the page for less. A session with nothing happening ends by itself after five minutes.
+`open` returns at once and leaves the browser running. Read the screenshot: its path is printed. `text` and `count` read the page for less. Each session starts with an empty browser, unless the config or `--profile` says otherwise. A session with nothing happening ends by itself after five minutes.
 
 These take a target, which is `selector` or `text`, and may have `exact` and `timeout`:
 
@@ -68,7 +68,7 @@ export default {
 - `setup: true` steps run off camera. Put sign-in and sample data there.
 - End a step on its result with `waitFor`. Do not guess with `sleep`.
 - A step lasts at least as long as its caption takes to read, about 1.5 to 4 seconds. Set `pace: 2000` on one to hold its result for that many milliseconds.
-- `title` opens the video with a title card of a few seconds. Leave it out of a very short demo.
+- `title` opens the video with a title card of a few seconds. Leave it out of a very short demo. The page is then named after the flow's file.
 - Use `demo` for what the viewer should see, and `page` (Playwright) for checks and the rest.
 - Prefer roles, labels and test ids to class names: `role=button[name="Save"]`.
 - Use made-up data. Never put a password or a token in a flow, as `pack` publishes the script.
@@ -84,7 +84,7 @@ When a step fails it prints why, with a screenshot of the moment. To fix one ste
 Watch the result before you say it works. This puts one frame a second in a picture, for up to a minute:
 
 ```bash
-ffmpeg -v error -y -i .autocue/demo.mp4 -vf "fps=1,scale=320:-1,tile=5x12" -frames:v 1 .autocue/sheet.png
+ffmpeg -v error -y -i .autocue/demo.mp4 -vf "fps=1,scale=480:-1,tile=4x15" -frames:v 1 .autocue/sheet.png
 ```
 
 Check that the captions match the steps, that nothing private shows, and that the result of each step is visible. `autocue trim --report` gives the length of each chapter. `--duration 45-60` shortens or lengthens pauses to aim for a length. It cannot shorten motion, or add a pause that was not recorded. `--voice-over` speaks each step.

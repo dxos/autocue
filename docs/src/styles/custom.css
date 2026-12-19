@@ -35,3 +35,16 @@
   background: color-mix(in oklab, var(--sl-color-bg) 70%, transparent);
   backdrop-filter: blur(12px);
 }
+
+/* Search sits at the right on every page. Starlight lines it up with the content, which starts elsewhere on each. */
+@media (min-width: 50rem) {
+  div.header {
+    display: flex;
+  }
+  div.header .title-wrapper {
+    margin-inline-end: auto;
+  }
+  div.header > :has(site-search) {
+    width: 18rem;
+  }
+}

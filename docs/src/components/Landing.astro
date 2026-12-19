@@ -2,29 +2,29 @@
 import { Icon, LinkButton } from '@astrojs/starlight/components';
 import type { ComponentProps } from 'astro/types';
 
+import Conversation from './Conversation.astro';
 import Install from './Install.astro';
 import Showcase from './Showcase.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
-const ways: Array<{ title: string; text: string; href: string; code: string }> = [
+const asks = [
+  'Start from an empty list.',
+  'Add a voice-over.',
+  'Cut it to 15 seconds.',
+  'The button has moved. Record it again.',
+];
+
+const others: Array<{ title: string; text: string; href: string }> = [
   {
-    title: 'Write a script',
-    text: 'A flow is a plain object in JavaScript or TypeScript. Commit it, and record it again after each release.',
-    href: '/guides/flows/',
-    code: '$ autocue record demo.flow.ts\n\u2713 1/3 Add a task\n\u2713 2/3 Finish a task\n\u2713 3/3 Share the list',
+    title: 'Write the script yourself',
+    text: 'It is a plain object in JavaScript or TypeScript, with a name and a function for each step.',
+    href: '/start/by-hand/',
   },
   {
-    title: 'Let an agent drive',
-    text: 'Hold a session open and make one gesture at a time. Each one prints what it did, so an agent can choose the next.',
-    href: '/guides/agents/',
-    code: '$ autocue open\n$ autocue do click text="Share list"\n$ autocue do screenshot\n$ autocue stop',
-  },
-  {
-    title: 'Record yourself',
-    text: 'Use your own screen recorder and voice. Press play, and Autocue drives the app while you talk.',
+    title: 'Record yourself talking',
+    text: 'Use your own screen recorder and voice. Autocue drives the app while you talk.',
     href: '/guides/record-yourself/',
-    code: '$ autocue open --manual\n$ autocue run demo.flow.ts\n  press play when you are ready',
   },
 ];
 
@@ -75,14 +75,13 @@ const features: Array<{
 
 <div class="landing not-content">
   <header>
-    <h1 id="_top">Demo videos of your web app, from a script</h1>
+    <h1 id="_top">Demo videos of your web app, from a prompt</h1>
     <p>
-      Write the steps once. Autocue records them in a real browser, cuts the pauses, and gives you a video
-      with chapters and captions.
+      Say what to show. Your coding agent writes the demo as a script, and Autocue records it in a real
+      browser, with chapters and captions.
     </p>
     <div class="actions">
-      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Record your first demo</LinkButton>
-      <LinkButton href={`${base}/start/install/`} variant="secondary">Read the docs</LinkButton>
+      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
     </div>
     <Install />
   </header>
@@ -95,28 +94,31 @@ const features: Array<{
     </p>
   </section>
 
-  <section>
-    <h2>Three ways to record</h2>
-    <div class="ways">
-      {ways.map(({ title, text, href, code }) => (
-        <article>
-          <pre>
-              <code>{code}</code>
-            </pre>
-          <h3>
-            <a href={`${base}${href}`}>{title}</a>
-          </h3>
-          <p>{text}</p>
-        </article>
-      ))}
+  <section class="typical">
+    <div class="intro">
+      <h2>You ask, and your agent does the rest</h2>
+      <p>
+        There is no timeline to edit and no script to write. Describe the demo, watch it, and say what to
+        change. This is a real one.
+      </p>
+    </div>
+    <Conversation />
+    <div class="asks">
+      <p>Other things to ask for</p>
+      <ul>
+        {asks.map((ask) => (
+          <li>{ask}</li>
+        ))}
+      </ul>
+      <a href={`${base}/guides/agents/`}>How to work with an agent</a>
     </div>
   </section>
 
   <section>
     <h2>What you get</h2>
-    <div class="features">
+    <div class="cards">
       {features.map(({ icon, title, text, href }) => (
-        <article>
+        <article class="card">
           <Icon name={icon} size="1.35rem" />
           <h3>
             <a href={`${base}${href}`}>{title}</a>
@@ -127,11 +129,25 @@ const features: Array<{
     </div>
   </section>
 
+  <section>
+    <h2>You can do it without an agent</h2>
+    <div class="cards">
+      {others.map(({ title, text, href }) => (
+        <article class="card">
+          <h3>
+            <a href={`${base}${href}`}>{title}</a>
+          </h3>
+          <p>{text}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
   <section class="end">
-    <h2>Record your app</h2>
-    <p>You need Node.js and ffmpeg. The first demo takes a config, a flow and two commands.</p>
+    <h2>Ask for your first demo</h2>
+    <p>You need Node.js, ffmpeg and a coding agent that can run commands.</p>
     <div class="actions">
-      <LinkButton href={`${base}/start/install/`} icon="right-arrow">Install Autocue</LinkButton>
+      <LinkButton href={`${base}/start/first-demo/`} icon="right-arrow">Make your first demo</LinkButton>
     </div>
   </section>
 </div>
@@ -202,14 +218,15 @@ const features: Array<{
   .note a {
     color: var(--sl-color-text-accent);
   }
-  .ways,
-  .features {
+  .cards {
+    padding: 0;
+    list-style: none;
     display: grid;
     gap: 1rem;
     margin-top: 2rem;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   }
-  article {
+  .card {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -221,14 +238,14 @@ const features: Array<{
     background: var(--landing-panel);
     transition: border-color 150ms;
   }
-  article:hover {
+  .card:has(a):hover {
     border-color: var(--sl-color-gray-3);
   }
-  article p {
+  .card p {
     font-size: var(--sl-text-sm);
     line-height: 1.6;
   }
-  article :global(svg) {
+  .card :global(svg) {
     margin-bottom: 0.5rem;
     color: var(--sl-color-text-accent);
   }
@@ -250,23 +267,46 @@ const features: Array<{
   h3 a:focus-visible {
     outline: none;
   }
-  article:has(a:focus-visible) {
+  .card:has(a:focus-visible) {
     outline: 2px solid var(--sl-color-accent);
     outline-offset: 2px;
   }
-  pre {
+  .typical {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .intro,
+  .asks {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    text-align: center;
+  }
+  .intro p {
+    max-width: 38rem;
+    line-height: 1.6;
+  }
+  .asks a {
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+  }
+  .asks ul {
     display: flex;
-    overflow-x: auto;
-    min-height: 7.25rem;
-    margin: 0 0 0.75rem;
-    padding: 0.85rem 1rem;
-    border-radius: 0.55rem;
-    background: var(--landing-code);
-    color: var(--sl-color-gray-2);
-    font-family: var(--sl-font-mono);
-    font-size: 0.76rem;
-    line-height: 1.7;
-    white-space: pre;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .asks li {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background: var(--landing-panel);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
   }
   .end {
     padding: clamp(2rem, 6vw, 4rem) 1.5rem;

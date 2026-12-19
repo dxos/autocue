@@ -1,0 +1,21 @@
+[
+  {
+    "ask": "Make a demo of this todo app. Add a few things to a weekend list, tick one off, show just what's done, then share the list. Keep it under 20 seconds.",
+    "did": [
+      "Tried the steps in the app",
+      "Wrote weekend.flow.mjs",
+      "Recorded it",
+      "Looked through the video"
+    ],
+    "answer": "The weekend list demo is ready and runs 14 seconds: it adds three tasks, ticks one off, shows only what's done, then opens the share link.",
+    "video": "first",
+    "seconds": 14
+  },
+  {
+    "ask": "Nice. Start with two tasks already on the list, and stay on the share dialog a little longer.",
+    "did": ["Added the two tasks off camera", "Lengthened the last step", "Recorded it again"],
+    "answer": "The demo now opens with two tasks already on the list and stays on the share dialog about two seconds longer, for 16 seconds in all.",
+    "video": "second",
+    "seconds": 16
+  }
+]

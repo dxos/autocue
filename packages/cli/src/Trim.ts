@@ -139,6 +139,7 @@ const planInput = (
   moving,
   entries: timeline.entries,
   speed: timeline.speed,
+  pauses: timeline.pauses ?? [],
   maxStatic: maxStatic ?? DEFAULT_MAX_STATIC,
 });
 
@@ -157,8 +158,13 @@ export const reportTrim = Effect.fn('reportTrim')(function* (
   const moving = yield* findMotion(video, width, height);
   const plan = choosePlan(planInput(timeline, moving, options.maxStatic), options.duration);
   const chapters = chaptersOf(timeline.entries).map(({ ms, text }, index, all) => {
-    const end = all[index + 1]?.ms ?? timeline.seconds * 1000;
-    return { title: text, before: (end - ms) / 1000, after: (plan.at(end) - plan.at(ms)) / 1000 };
+    const next = all[index + 1];
+    return {
+      title: text,
+      before: ((next?.ms ?? timeline.seconds * 1000) - ms) / 1000,
+      // The last one ends with the video, which may hold its last frame.
+      after: next ? (plan.at(next.ms) - plan.at(ms)) / 1000 : plan.seconds - plan.at(ms) / 1000,
+    };
   });
   return {
     before: timeline.seconds,

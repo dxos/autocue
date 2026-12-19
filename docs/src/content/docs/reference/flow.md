@@ -28,7 +28,7 @@ A flow file has one default export, an object with these fields. Only `steps` is
 | `subtitle`  |          | A smaller line under the caption                                                       |
 | `narration` | `name`   | What the voice-over says. `false` for silence                                          |
 | `setup`     | `false`  | Runs off camera. Setup steps come first                                                |
-| `pace`      | `400`    | Milliseconds to hold after the step                                                    |
+| `pace`      | `400`    | Milliseconds to hold after the step. Trimming keeps a hold you set                     |
 | `done`      |          | Returns true when the step's result already holds, so that `run --restart` can skip it |
 
 ## What `run` and `done` get

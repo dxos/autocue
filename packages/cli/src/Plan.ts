@@ -1,4 +1,4 @@
-import { chaptersOf, type Entry, type SpeedChange } from './Timeline.ts';
+import { chaptersOf, type Entry, type Pause, type SpeedChange } from './Timeline.ts';
 
 /**
  * Decides which frames of a recording survive. Pure, so one pass over the video can be planned many times: to report,
@@ -47,6 +47,7 @@ export type PlanInput = {
   moving: ReadonlyArray<boolean>;
   entries: ReadonlyArray<Entry>;
   speed: ReadonlyArray<SpeedChange>;
+  pauses?: ReadonlyArray<Pause>;
   /** Longest a still stretch may last, in seconds. */
   maxStatic: number;
   /** The least a chapter lasts, in seconds, by its position among the chapters: the length of its voice-over. */
@@ -81,7 +82,15 @@ const lowerBound = (values: ReadonlyArray<number>, value: number) => {
   return low;
 };
 
-export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = [] }: PlanInput): Plan => {
+export const makePlan = ({
+  fps,
+  moving,
+  entries,
+  speed,
+  pauses = [],
+  maxStatic,
+  minimums = [],
+}: PlanInput): Plan => {
   const frameAt = (ms: number) => Math.round((ms / 1000) * fps);
   // Text on screen has to stay long enough to read, whatever else is still.
   const reading = entries
@@ -90,6 +99,9 @@ export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = []
       from: frameAt(ms),
       to: frameAt(ms + captionTime({ text, subtitle }) * 1000),
     }));
+
+  const asked = (frame: number) =>
+    pauses.some(({ from, to }) => frameAt(from) <= frame && frame < frameAt(to));
 
   const kept: Array<number> = [];
   let still = 0;
@@ -109,7 +121,7 @@ export const makePlan = ({ fps, moving, entries, speed, maxStatic, minimums = []
       if (frame % Math.round(factor) === 0 && still / factor <= maxStatic * fps) {
         kept.push(frame);
       }
-    } else if (toRead || still <= maxStatic * fps) {
+    } else if (toRead || asked(frame) || still <= maxStatic * fps) {
       kept.push(frame);
     }
   });

@@ -6,7 +6,14 @@ import { compose } from '../Compose.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { type Flow, findStep, loadFlow, peerKey, type Peer, type Step, type StepContext } from '../Flow.ts';
 import { readCheckout } from '../Git.ts';
-import { type Entry, type Recording, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
+import {
+  type Entry,
+  type Pause,
+  type Recording,
+  type SpeedChange,
+  type Timeline,
+  writeJson,
+} from '../Timeline.ts';
 import { VERSION } from '../Version.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
 import {
@@ -93,6 +100,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   let started = Date.now();
   let entries: Array<Entry> = [];
   let speed: Array<SpeedChange> = [];
+  let pauses: Array<Pause> = [];
   const now = () => Date.now() - started;
 
   const startRecorderFor = (actor: Actor) =>
@@ -130,6 +138,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     recorders.forEach(({ recorder }) => recorder.cut(started));
     entries = [];
     speed = [];
+    pauses = [];
     return { cut: true };
   });
 
@@ -473,7 +482,11 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       const caption = step.caption === false ? '' : (step.caption ?? step.name);
       addEntry('caption', caption, { subtitle: step.subtitle });
       yield* runStep(step).pipe(Effect.catch(failed(index, step, false)));
+      const from = now();
       yield* Effect.sleep(step.pace ?? options.pace);
+      if (step.pace !== undefined) {
+        pauses.push({ from, to: now() });
+      }
       rollback = entries.length;
       const screenshot = yield* shoot(index, step);
       next = index + 1;
@@ -598,6 +611,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       seconds,
       entries,
       speed,
+      pauses,
       recording,
       ...(flow
         ? {

@@ -1,9 +1,19 @@
 ---
-title: Use it with a coding agent
-description: Let an agent explore your app, write a flow and record it.
+title: Work with an agent
+description: What to ask for, and what a coding agent does with Autocue.
 ---
 
-Every command works without a terminal to look at, so a coding agent can do the whole job: open the app, look at it, write the flow, record it and check the result.
+Every command works without a terminal to look at, so a coding agent can do the whole job. [Your first demo](../../start/first-demo/) sets it up.
+
+## Ask for what the viewer should see
+
+An agent can find the buttons by itself. What it cannot know is what matters to your viewer, so put that in the prompt:
+
+- **The steps, in order.** "Open a project, filter it by owner, then export it."
+- **What to start from.** "Use the sample project." Otherwise it makes up data of its own.
+- **The length.** "Keep it under a minute."
+- **Who it is for**, if it has a voice-over or captions that should say more than the step.
+- **The spec**, if you have one. "Show the steps under Export in docs/SPEC.md." The page then shows the spec beside the video.
 
 ## Give it the instructions
 
@@ -13,9 +23,7 @@ Autocue comes with a skill, a file of instructions for agents. Copy it to where 
 autocue init --skill .claude/skills
 ```
 
-For an agent that does not use skills, tell it to read that file. Then ask in plain words:
-
-> Record a demo of the new filter on the tasks page. Keep it under a minute.
+For an agent that does not use skills, tell it to read that file. After you update Autocue, delete the file and run the command again, as `init` keeps files that are already there.
 
 ## What an agent relies on
 

@@ -1,25 +1,17 @@
 # Autocue
 
-Autocue records demos of web apps. You write the steps in a script, and it drives a real browser through them, with a visible cursor. Then it cuts the pauses, and gives you an MP4 with chapters and captions, and a page to share it on.
+Describe a demo of your web app, and your coding agent makes the video:
 
-It works with any app that opens in a browser. It needs no plugin, no change to your app, and no particular framework.
+> Make a demo of this todo app. Add a few things to a weekend list, tick one off, show just what's done, then share the list. Keep it under 20 seconds.
 
-```bash
-autocue record demo.flow.mjs
-```
+The agent tries the steps in your app and writes them as a script. Autocue records the script in a real browser, with a visible cursor. Then it cuts the pauses, and gives you an MP4 with chapters and captions, and a page to share it on.
 
-```text
-✓ 1/4 Start with one task
-✓ 2/4 Add a task
-✓ 3/4 Finish a task
-✓ 4/4 Share the list
-10.6s trimmed to 9.6s: .autocue/demo.mp4
-```
+It works with any app that opens in a browser. It needs no plugin, no change to your app, and no particular framework. You can also write the script yourself.
 
 ## What it does
 
 - **Scripts you can rerun.** A flow is a plain JavaScript or TypeScript object. Record it again after each release.
-- **Driving by hand.** Open a session and make one gesture at a time from the shell. Coding agents work this way too.
+- **Made for agents.** A session takes one gesture at a time from the shell, and each one prints what it did. A skill tells the agent how to use it.
 - **Trimming.** Autocue keeps what moves and shortens what does not. A caption stays up long enough to read.
 - **Captions you can turn off.** They are a track beside the video, on by default. Pass `--burn-captions` for a copy with them drawn in.
 - **Voice-over.** Each step is spoken by your computer's voice or HeyGen's, and the video waits for it.
@@ -37,16 +29,22 @@ npx playwright install chromium
 
 It is tested on macOS and meant to work on Linux. Windows is untested.
 
-## Record a first demo
+## Make a first demo
 
-Start your app, then write a config and a first flow:
+Start your app. Then write a config, and give your agent its instructions:
 
 ```bash
-npx autocue init http://localhost:3000
+npx autocue init http://localhost:3000 --skill .claude/skills
 npx autocue doctor
 ```
 
-`doctor` checks ffmpeg, the browser, the config and your app. Change `demo.flow.mjs` to do something in your app:
+`.claude/skills` is for Claude Code, so name another folder if your agent looks elsewhere. `doctor` checks ffmpeg, the browser, the config and your app.
+
+Now ask your agent for a demo. Say what the viewer should see, in order, and how long it should be. When you have watched it, say what to change.
+
+## Write one yourself
+
+The script of a demo is called a flow. `init` writes a small one, `demo.flow.mjs`. Change it to do something in your app:
 
 ```js
 export default {

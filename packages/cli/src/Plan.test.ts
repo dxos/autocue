@@ -34,6 +34,16 @@ describe('Plan', () => {
     assert.strictEqual(plan.at(Infinity), plan.seconds * 1_000);
   });
 
+  test('a pause that the flow asked for is kept whole', () => {
+    const plan = makePlan(
+      input([...moves(5), ...rests(100), ...moves(5)], { pauses: [{ from: 1_000, to: 5_000 }] }),
+    );
+    assert.deepStrictEqual(runsOf(plan.kept), [
+      [0, 49],
+      [105, 109],
+    ]);
+  });
+
   test('a sped-up stretch keeps one frame in every `factor`', () => {
     const plan = makePlan(
       input(moves(100), {
