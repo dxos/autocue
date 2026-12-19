@@ -13,16 +13,13 @@ const hueOf = (did: string) =>
 
 export const Portrait = ({
   account,
-  classNames,
 }: {
   account: { did: string; handle: string; name?: string; avatar?: string };
-  classNames?: string;
 }) => (
   <Avatar.Root
     src={account.avatar}
     fallback={nameOf(account).slice(0, 1)}
     hue={hueOf(account.did)}
     aria-hidden
-    classNames={classNames}
   />
 );

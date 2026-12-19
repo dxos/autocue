@@ -224,7 +224,10 @@ const Write = ({
         );
       }}
     >
-      <Portrait account={viewer} classNames="max-sm:hidden" />
+      {/* As tall as the box with one line in it, so the two line up however long the comment gets. */}
+      <div className="box-content flex h-[1lh] items-center border-y border-transparent py-2 max-sm:hidden">
+        <Portrait account={viewer} />
+      </div>
       <div className="min-w-0 flex-1">
         <Input.Textarea
           aria-label={label}
