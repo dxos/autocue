@@ -2,7 +2,7 @@ import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 
 import { login as signIn, logout as signOut } from '../Atproto.ts';
-import { publishBundle } from '../Publish.ts';
+import { publishBundle, unpublish as deleteDemo } from '../Publish.ts';
 import { bundle, bundlePath, print } from './shared.ts';
 
 export const login = Command.make(
@@ -61,4 +61,22 @@ export const publish = Command.make(
   Command.withDescription(
     'Publish a bundle for anyone to see, from your Atmosphere account, and print its address',
   ),
+);
+
+export const unpublish = Command.make(
+  'unpublish',
+  {
+    demo: Argument.String('demo').pipe(
+      Argument.withDescription('Last part of its address, or the whole address'),
+    ),
+  },
+  Effect.fnUntraced(function* ({ demo }) {
+    const result = yield* deleteDemo(demo);
+    yield* print(result, `deleted ${result.url}\nit can stay visible for up to a minute`);
+  }),
+).pipe(
+  Command.withDescription('Delete a demo that you published'),
+  Command.withExamples([
+    { command: 'autocue unpublish plan-the-weekend', description: 'Delete one by its name' },
+  ]),
 );

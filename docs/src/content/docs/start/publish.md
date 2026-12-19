@@ -17,7 +17,7 @@ The agent checks with you first, because everything you publish is public. That 
 
 The first time, the agent asks for your handle, such as `alice.bsky.social`. Your browser then opens your account's own page, where you enter your password and allow access.
 
-Autocue never sees the password. It asks to add and change `place.wisp.fs` records and their files, and it cannot post or read anything private.
+Autocue never sees the password. It asks to add, change and delete `place.wisp.fs` records and their files, and it cannot post or read anything private.
 
 ## 3. Send the link
 
@@ -47,7 +47,15 @@ Record the demo again, then ask the agent to replace the one you published. The 
 
 ## Take it down
 
-Autocue does not ask for permission to delete, so use a tool such as [PDSls](https://pdsls.dev). Open your account, then `place.wisp.fs`, then the demo, and delete its record. Its page stops working within a minute.
+Ask the agent to delete the demo you published. Without an agent, pass the last part of its address, or the whole address:
+
+```bash
+autocue unpublish plan-the-weekend
+```
+
+Its page stops working within a minute. The files on your computer stay, so you can publish it again. Copies that others made also stay.
+
+If you signed in before autocue could delete demos, it asks you to run `autocue login` again.
 
 To report a demo that should not be on demo.autocue.dev, [open an issue](https://github.com/dxos/autocue/issues).
 

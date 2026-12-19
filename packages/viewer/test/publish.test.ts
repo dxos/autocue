@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { TestNetworkNoAppView } from '@atproto/dev-env';
 import { type Browser, chromium } from 'playwright';
-import { afterAll, assert, beforeAll, describe, test } from 'vitest';
+import { afterAll, assert, beforeAll, describe, test, vi } from 'vitest';
 import { createTestHarness, type TestHarness } from 'wrangler';
 
 const BIN = fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url));
@@ -106,7 +106,7 @@ describe('publish', () => {
     assert.strictEqual(statSync(account).mode & 0o777, 0o600);
     assert.strictEqual(
       JSON.parse(readFileSync(account, 'utf8')).session.tokenSet.scope,
-      'atproto repo:place.wisp.fs?action=create&action=update blob:*/*',
+      'atproto repo:place.wisp.fs?action=create&action=update&action=delete blob:*/*',
     );
 
     const published = await run(['publish', BUNDLE]);
@@ -213,6 +213,30 @@ describe('publish', () => {
     // In the record, but not a file that the manifest names.
     assert.strictEqual((await fetch(`${address}index.html`)).status, 404);
     assert.strictEqual((await fetch(`${viewer}/${blocked}/evil/`)).status, 404);
+  });
+
+  test('a demo is deleted by name or address, and nothing else is', async () => {
+    const other = await run(['unpublish', 'blog']);
+    assert.match(other.stderr, /no demo named blog.*plan-the-weekend/);
+    assert.match((await run(['unpublish', `${viewer}/${blocked}/evil/`])).stderr, /belongs to/);
+    const agent = await agentOf(did);
+    const names = async () =>
+      (await agent.com.atproto.repo.listRecords({ repo: did, collection: COLLECTION })).data.records
+        .map(({ uri }) => uri.split('/').at(-1))
+        .toSorted();
+    assert.deepStrictEqual(await names(), ['blog', 'evil', 'plan-the-weekend']);
+
+    const address = `${viewer}/${did}/plan-the-weekend/`;
+    assert.strictEqual((await fetch(address)).status, 200);
+    assert.strictEqual((await run(['unpublish', address])).code, 0);
+    assert.strictEqual((await run(['unpublish', 'evil'])).code, 0);
+    assert.deepStrictEqual(await names(), ['blog']);
+    // The Worker remembers a demo for a short while.
+    await vi.waitFor(async () => assert.strictEqual((await fetch(address)).status, 404), {
+      timeout: 60_000,
+      interval: 1_000,
+    });
+    assert.strictEqual((await fetch(`${address}weekend/demo.mp4`)).status, 404);
   });
 
   test('signing out ends the session', async () => {

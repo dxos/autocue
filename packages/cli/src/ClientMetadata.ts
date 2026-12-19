@@ -2,8 +2,8 @@ import type { OAuthClientMetadataInput } from '@atproto/oauth-client-node';
 
 /** What autocue tells an atproto server about itself when someone signs in. autocue.dev serves it at `client_id`. */
 
-/** Enough to add and replace `place.wisp.fs` records and their files, and nothing else in the account. */
-export const SCOPE = 'atproto repo:place.wisp.fs?action=create&action=update blob:*/*';
+/** Enough to add, replace and delete `place.wisp.fs` records and their files, and nothing else in the account. */
+export const SCOPE = 'atproto repo:place.wisp.fs?action=create&action=update&action=delete blob:*/*';
 
 export const CLIENT_ID = 'https://autocue.dev/oauth-client-metadata.json';
 

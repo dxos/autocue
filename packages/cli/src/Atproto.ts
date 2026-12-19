@@ -142,6 +142,23 @@ const openBrowser = (url: string) => {
   return (platform === 'darwin' || platform === 'win32' ? open[platform] : open.linux).pipe(Effect.ignore);
 };
 
+/** Whether a granted scope covers this on published demos. Sign-ins from before autocue could delete do not. */
+export const grants = (scope: string, action: 'create' | 'delete') => {
+  const granted = scope.split(' ');
+  return (
+    granted.some((each) => each.startsWith('blob')) &&
+    granted.some((each) => {
+      const [resource = '', query = ''] = each.split('?');
+      const actions = new URLSearchParams(query).getAll('action');
+      // With no actions named, all of them are allowed.
+      return resource === `repo:${COLLECTION}` && (actions.length === 0 || actions.includes(action));
+    })
+  );
+};
+
+export const allows = async (session: OAuthSession, action: 'create' | 'delete') =>
+  grants((await session.getTokenInfo(false)).scope, action);
+
 const name = ({ did, handle }: { did: string; handle?: string | undefined }) => handle ?? did;
 
 export const login = Effect.fn('login')(function* (options: { account: string; browser: boolean }) {
@@ -165,11 +182,7 @@ export const login = Effect.fn('login')(function* (options: { account: string; b
   return yield* Effect.tryPromise({
     try: async () => {
       const { session } = await client.callback(params);
-      const { scope } = await session.getTokenInfo(false);
-      const granted = scope.split(' ');
-      const can = (kind: string, what = '') =>
-        granted.some((each) => each.startsWith(kind) && each.includes(what));
-      if (!can('repo', COLLECTION) || !can('blob')) {
+      if (!(await allows(session, 'delete'))) {
         await session.signOut();
         throw new Error(`the server did not allow autocue to write ${COLLECTION} records`);
       }

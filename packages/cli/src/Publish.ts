@@ -1,8 +1,8 @@
 import type { OAuthSession } from '@atproto/oauth-client-node';
-import { Config, Effect, FileSystem, Path, Schema } from 'effect';
+import { Config, Effect, FileSystem, Option, Path, Schema } from 'effect';
 
 import { playerHtml } from './Assets.ts';
-import { signedIn } from './Atproto.ts';
+import { allows, type SignedIn, signedIn } from './Atproto.ts';
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
 import { bundleFiles, Manifest } from './Manifest.ts';
 import { slug } from './Pack.ts';
@@ -58,14 +58,33 @@ const call = <S extends Schema.ConstraintDecoder<unknown>>(
     return yield* Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failedTo(doing)));
   });
 
+/** What the account has under a name, and whether it is a demo rather than some other site. */
+const find = Effect.fnUntraced(function* ({ did, session }: SignedIn, name: string) {
+  const found = yield* call(
+    session,
+    Existing,
+    `look for ${name} in your account`,
+    `com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: COLLECTION, rkey: name })}`,
+  );
+  return found && { cid: found.cid, demo: isDemo(found.value) };
+});
+
+const isDemo = (value: unknown) => {
+  const site = Schema.decodeUnknownOption(Site)(value);
+  return Option.isSome(site) && siteFiles(site.value).has('autocue.json');
+};
+
+const viewerUrl = Config.String('AUTOCUE_VIEWER_URL').pipe(
+  Config.withDefault('https://demo.autocue.dev'),
+  Effect.map((url) => url.replace(/\/$/, '')),
+);
+
 export const publishBundle = Effect.fn('publishBundle')(
   function* (options: { bundle: string; name?: string | undefined; replace: boolean }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const { bundle } = options;
-    const viewer = yield* Config.String('AUTOCUE_VIEWER_URL').pipe(
-      Config.withDefault('https://demo.autocue.dev'),
-    );
+    const viewer = yield* viewerUrl;
     const packed = yield* readJson(Manifest, path.join(bundle, 'autocue.json')).pipe(
       Effect.mapError(() => fail(`${bundle} is not a bundle. Run \`autocue pack\` first.`)),
     );
@@ -75,22 +94,14 @@ export const publishBundle = Effect.fn('publishBundle')(
     if (files.length + 2 > MAX_FILES) {
       return yield* fail(`the bundle has ${files.length} files, and ${MAX_FILES - 2} is the most that fit`);
     }
-    const { did, name: account, session } = yield* signedIn;
+    const account = yield* signedIn;
+    const { did, session } = account;
     const name = slug(options.name ?? manifest.title);
-    const address = `${viewer.replace(/\/$/, '')}/${account}/${name}/`;
+    const address = `${viewer}/${account.name}/${name}/`;
 
-    const existing = yield* call(
-      session,
-      Existing,
-      `look for ${name} in your account`,
-      `com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: COLLECTION, rkey: name })}`,
-    );
+    const existing = yield* find(account, name);
     if (existing) {
-      const demo = yield* Schema.decodeUnknownEffect(Site)(existing.value).pipe(
-        Effect.map((site) => siteFiles(site).has('autocue.json')),
-        Effect.orElseSucceed(() => false),
-      );
-      if (!demo) {
+      if (!existing.demo) {
         return yield* fail(
           `your account has a site named ${name} that is not a demo. Pass --name to publish under another.`,
         );
@@ -152,4 +163,51 @@ export const publishBundle = Effect.fn('publishBundle')(
     return { url: address, uri: written.uri, files: uploaded.length };
   },
   Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('publish the demo')(error))),
+);
+
+const Records = Schema.Struct({
+  records: Schema.Array(Schema.Struct({ uri: Schema.String, value: Schema.Unknown })),
+});
+
+/** Deletes a demo, named as in its address. It leaves any other site in the account alone. */
+export const unpublish = Effect.fn('unpublish')(
+  function* (named: string) {
+    const account = yield* signedIn;
+    const { did, session } = account;
+    const viewer = yield* viewerUrl;
+    const [owner, name = named] = named.startsWith(`${viewer}/`)
+      ? named.slice(viewer.length + 1).split('/')
+      : [undefined];
+    if (owner !== undefined && owner !== account.name && owner !== did) {
+      return yield* fail(`${named} belongs to ${owner}, and you are signed in as ${account.name}`);
+    }
+    const existing = yield* find(account, name);
+    if (!existing?.demo) {
+      const listed = yield* call(
+        session,
+        Records,
+        'list your demos',
+        `com.atproto.repo.listRecords?${new URLSearchParams({ repo: did, collection: COLLECTION, limit: '100' })}`,
+      );
+      const demos = (listed?.records ?? [])
+        .filter(({ value }) => isDemo(value))
+        .map(({ uri }) => uri.split('/').at(-1));
+      return yield* fail(
+        `you have no demo named ${name}. ${demos.length > 0 ? `You have: ${demos.join(', ')}` : 'You have published none'}`,
+      );
+    }
+    if (!(yield* Effect.tryPromise(() => allows(session, 'delete')))) {
+      return yield* fail(
+        `you signed in before autocue could delete demos. Run \`autocue login ${account.name}\` to allow it.`,
+      );
+    }
+    yield* call(session, Schema.Struct({}), `delete ${name}`, 'com.atproto.repo.deleteRecord', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      // Refused if someone else changed it since it was read above.
+      body: JSON.stringify({ repo: did, collection: COLLECTION, rkey: name, swapRecord: existing.cid }),
+    });
+    return { name, url: `${viewer}/${account.name}/${name}/` };
+  },
+  Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('delete the demo')(error))),
 );

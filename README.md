@@ -90,7 +90,7 @@ npx autocue preview
 | `open`, `do`, `run`, `status`, `abort`, `stop` | Drive a session that stays open                                        |
 | `trim`, `voices`, `compose`                    | Cut pauses, add a voice-over, put videos side by side                  |
 | `pack`, `preview`                              | Make the page, and look at it                                          |
-| `login`, `publish`, `logout`                   | Publish it at demo.autocue.dev, from your own Atmosphere account       |
+| `login`, `publish`, `unpublish`, `logout`      | Publish it at demo.autocue.dev, from your own Atmosphere account       |
 | `upload`                                       | Or put it in an S3-compatible bucket                                   |
 
 `autocue <command> --help` lists every flag.

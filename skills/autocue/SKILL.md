@@ -104,4 +104,4 @@ npx autocue publish   # a public address at demo.autocue.dev, from their Atmosph
 npx autocue upload    # the bucket in the config
 ```
 
-Tell them that a published demo is public, with its script and how it was recorded. `publish` prints the address. If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password. Pass `--replace` only to update a demo that they asked you to update.
+Tell them that a published demo is public, with its script and how it was recorded. `publish` prints the address. If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password. Pass `--replace` only to update a demo that they asked you to update. `npx autocue unpublish <name>` deletes a published demo. Run it only when they ask for that demo to be deleted.
