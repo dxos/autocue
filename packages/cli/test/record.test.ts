@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright';
@@ -90,6 +90,32 @@ describe('record', () => {
     assert.isAbove(demo.seconds, before);
     assert.match(readFileSync(join(out, 'captions.vtt'), 'utf8'), /share the list with a link\./);
     assert.isFalse(existsSync(join(out, 'demo.webm')), 'the video from the last trim is gone');
+  });
+
+  test('a recording that fails keeps the last video, however often it is tried', async () => {
+    const { run, out, directory } = workspace;
+    const last = readFileSync(join(out, 'demo.mp4'));
+    const file = join(directory, 'broken.flow.mjs');
+    writeFileSync(
+      file,
+      `export default { steps: [{ name: 'Break', run: () => { throw new Error('broken'); } }] };`,
+    );
+    for (const attempt of [1, 2]) {
+      assert.strictEqual((await run('record', file)).code, 1, `attempt ${attempt}`);
+      assert.isFalse(existsSync(join(out, 'demo.mp4')));
+      assert.isTrue(readFileSync(join(out, 'previous/demo.mp4')).equals(last));
+    }
+  });
+
+  test('an `inspect` that fails costs its facts, and not the recording', async () => {
+    const other = await makeWorkspace({}, `inspect: () => { throw new Error('no build number'); }`);
+    try {
+      await other.ok('open');
+      assert.match(await other.ok('stop'), /recorded [^]*no build number/);
+      assert.isTrue(existsSync(join(other.out, 'session.webm')));
+    } finally {
+      await other.dispose();
+    }
   });
 
   test('people in a flow each get a browser, side by side', async () => {

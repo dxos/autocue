@@ -72,11 +72,9 @@ export const fileAt = (checkout: Pick<Checkout, 'root' | 'commit'>, file: string
     Effect.orElseSucceed(() => undefined),
   );
 
-/** Whether a commit has been pushed, so that someone else can check it out. */
-export const isPushed = (checkout: Checkout) =>
-  Effect.map(git(checkout.root, 'branch', '--remotes', '--contains', checkout.commit), (branches) =>
-    Boolean(branches),
-  );
+/** Whether a commit has been pushed to `origin`, so that someone else can check it out. */
+export const isPushed = ({ root, commit }: Pick<Checkout, 'root' | 'commit'>) =>
+  Effect.map(git(root, 'for-each-ref', '--count=1', `--contains=${commit}`, 'refs/remotes/origin'), Boolean);
 
 /** Where a hosting site shows a file at a commit. Undefined for a host whose addresses are not known. */
 export const sourceUrl = (repository: string | undefined, commit: string | undefined, file: string) => {

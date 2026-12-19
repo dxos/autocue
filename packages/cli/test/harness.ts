@@ -18,14 +18,14 @@ const freePort = () =>
     });
   });
 
-/** Runs the built CLI against the example app, on a port and in a directory of this workspace's own. */
-export const makeWorkspace = async (config: Record<string, unknown> = {}) => {
+/** Runs the built CLI against the example app, on a port and in a directory of this workspace's own. `code` is settings that are not data. */
+export const makeWorkspace = async (config: Record<string, unknown> = {}, code = '') => {
   const directory = mkdtempSync(join(tmpdir(), 'autocue-e2e-'));
   const port = await freePort();
-  const file = join(directory, 'autocue.config.json');
+  const file = join(directory, 'autocue.config.ts');
   writeFileSync(
     file,
-    JSON.stringify({
+    `export default { ...${JSON.stringify({
       url: `http://127.0.0.1:${port}`,
       serve: { command: `PORT=${port} node serve.mjs`, cwd: EXAMPLE },
       ready: 'form',
@@ -34,7 +34,7 @@ export const makeWorkspace = async (config: Record<string, unknown> = {}) => {
       cadence: 100,
       dwell: 100,
       ...config,
-    }),
+    })}, ${code} };`,
   );
   const out = join(directory, 'take');
   const run = (...args: ReadonlyArray<string>) =>

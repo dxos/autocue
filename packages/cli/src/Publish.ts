@@ -5,7 +5,7 @@ import { playerHtml } from './Assets.ts';
 import { requirePermissions, type SignedIn, signedIn } from './Atproto.ts';
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
 import { makePost, POST_COLLECTION, postText, tid } from './Bluesky.ts';
-import { isPublic } from './Git.ts';
+import { fileAt, isPublic, isPushed } from './Git.ts';
 import { type BundledDemo, bundleFiles, Manifest } from './Manifest.ts';
 import { slug } from './Pack.ts';
 import { renderPage } from './Page.ts';
@@ -129,6 +129,25 @@ const withoutSource = (demo: BundledDemo): BundledDemo => {
   };
 };
 
+/** Why a demo's code stays out of what is published, or undefined when anyone can read it where it comes from. */
+export const whyWithheld = Effect.fnUntraced(function* (
+  { recording: { commit }, script, spec }: BundledDemo,
+  project: { readonly root: string; readonly open: boolean },
+) {
+  if (!project.open) {
+    return 'private' as const;
+  }
+  if (!commit) {
+    return 'unpushed' as const;
+  }
+  const checkout = { root: project.root, commit };
+  const pushed =
+    (yield* isPushed(checkout)) &&
+    (!script || (yield* fileAt(checkout, script.path)) === script.source) &&
+    (!spec || (yield* fileAt(checkout, spec.path)) !== undefined);
+  return pushed ? undefined : ('unpushed' as const);
+});
+
 /** Finds whatever would stop the demo from being published, and says what would become public. `publish` then does it. */
 export const preparePublish = Effect.fn('preparePublish')(
   function* (options: {
@@ -153,7 +172,15 @@ export const preparePublish = Effect.fn('preparePublish')(
         { concurrency: 'unbounded' },
       ),
     );
-    const show = (demo: BundledDemo) => (open.get(demo.recording.repository) ? demo : withoutSource(demo));
+    const withheld = new Map(
+      yield* Effect.forEach(packed.demos, (demo) =>
+        Effect.map(
+          whyWithheld(demo, { root: '.', open: open.get(demo.recording.repository) ?? false }),
+          (why) => [demo.id, why] as const,
+        ),
+      ),
+    );
+    const show = (demo: BundledDemo) => (withheld.get(demo.id) ? withoutSource(demo) : demo);
     const [first, ...others] = packed.demos;
     // The zip holds everything a second time.
     const { archive: _, ...rest } = packed;
@@ -189,8 +216,8 @@ export const preparePublish = Effect.fn('preparePublish')(
       account: account.name,
       url: address,
       files,
-      /** False when a demo's project is not public, so its code stays out. */
-      source: [...open.values()].every(Boolean),
+      /** Why some demo's code stays out, if it does. */
+      withheld: [...withheld.values()].find((why) => why !== undefined),
       post: post && { text: post.words.text, video: post.video },
     };
 

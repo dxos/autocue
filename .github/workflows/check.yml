@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The tests publish a demo, which asks git whether its script was pushed.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24

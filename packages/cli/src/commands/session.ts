@@ -95,14 +95,20 @@ export const open = Command.make(
       }
       const { url, stopped } = yield* serveSession(session, out);
       yield* Console.log(`session at ${url}`);
-      yield* Effect.raceFirst(stopped, session.closed).pipe(
-        // Ctrl-C ends the take. It does not throw it away.
-        Effect.onInterrupt(() =>
-          session.finish.pipe(
-            Effect.flatMap((take) => Console.log(describeTake(take))),
-            Effect.catch((error) => Console.error(error.message)),
-          ),
+      const keep = session.finish.pipe(
+        Effect.flatMap((take) => Console.log(describeTake(take))),
+        Effect.catch((error) => Console.error(error.message)),
+      );
+      yield* Effect.raceAllFirst([
+        stopped,
+        session.closed,
+        session.forgotten.pipe(
+          Effect.andThen(Console.log(`nothing happened for ${(options.endAfter ?? 0) / 60_000} minutes`)),
+          Effect.andThen(keep),
         ),
+      ]).pipe(
+        // Ctrl-C ends the take. It does not throw it away.
+        Effect.onInterrupt(() => keep),
       );
     }).pipe(Effect.scoped, Effect.provide(localServer));
   }),

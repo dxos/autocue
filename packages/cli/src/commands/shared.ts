@@ -41,7 +41,7 @@ export const url = Flag.String('url').pipe(
   Flag.optional,
 );
 export const theme = Flag.Literals('theme', ['light', 'dark']).pipe(
-  Flag.withDescription('Colour scheme the app is asked for'),
+  Flag.withDescription('Color scheme the app is asked for'),
   Flag.optional,
 );
 export const profile = Flag.String('profile').pipe(

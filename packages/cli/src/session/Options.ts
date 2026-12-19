@@ -28,7 +28,10 @@ export type SessionOptions = {
   dwell: number;
   pace: number;
   actionTimeout: number;
+  /** With no command for this long, the recorder keeps only the latest frame. */
   idleTimeout: number;
+  /** With no command for this long, the session ends and keeps its recording. A person's own window stays open. */
+  endAfter?: number | undefined;
   app?: Config['app'];
   services?: Config['services'];
   inspect?: Config['inspect'];
@@ -65,6 +68,7 @@ export const resolveOptions = (config: Config, flags: SessionFlags): SessionOpti
     pace: manual ? 800 : 400,
     actionTimeout: config.actionTimeout ?? 5_000,
     idleTimeout: 300_000,
+    endAfter: manual ? undefined : 1_800_000,
     app: config.app,
     services: config.services,
     inspect: config.inspect,

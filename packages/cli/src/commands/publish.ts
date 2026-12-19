@@ -37,28 +37,34 @@ export const logout = Command.make(
   }),
 ).pipe(Command.withDescription('Sign out'));
 
+const WITHHELD = {
+  private: [
+    "The project's code is not public, so the page leaves out the script, the spec, the prompt,",
+    'the commit, and where the demo was recorded',
+  ],
+  unpushed: [
+    'The script is not in a pushed commit as it was recorded, so the page leaves out the script, the spec,',
+    'the prompt, the commit, and where the demo was recorded. To include them, commit the script, push it,',
+    'record again, and publish from inside the project',
+  ],
+};
+
 /** What is about to become public, word for word. */
 const describe = ({
   account,
   url,
   files,
-  source,
+  withheld,
   post,
 }: Effect.Success<ReturnType<typeof preparePublish>>['preview']) =>
   [
     `This becomes public, from ${account}:`,
     '',
     `The page ${url}`,
-    source ? 'with the script, how the demo was recorded, and these files:' : 'with these files:',
+    withheld ? 'with these files:' : 'with the script, how the demo was recorded, and these files:',
     ...files.map((file) => `  ${file}`),
     '',
-    ...(source
-      ? []
-      : [
-          "The project's code is not public, so the page leaves out the script, the spec, the prompt,",
-          'the commit, and where the demo was recorded',
-          '',
-        ]),
+    ...(withheld ? [...WITHHELD[withheld], ''] : []),
     ...(post
       ? [
           `A Bluesky post to the followers of ${account}, with ${post.video}:`,

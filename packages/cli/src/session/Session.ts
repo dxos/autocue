@@ -9,6 +9,7 @@ import { readCheckout } from '../Git.ts';
 import type { Recording } from '../Manifest.ts';
 import { type Entry, type Pause, type SpeedChange, type Timeline, writeJson } from '../Timeline.ts';
 import { version } from '../Version.ts';
+import { makeActivity } from './Activity.ts';
 import { type Actor, attempt, makeActor } from './Actor.ts';
 import {
   type ControlInput,
@@ -29,8 +30,8 @@ class Aborted extends Data.TaggedError('Aborted') {}
 
 type Handlers = { [Name in OpName]: (input: OpInput<Name>) => Effect.Effect<OpResult<Name>, AutocueError> };
 
-/** What an earlier take and its trimming leave in the directory. */
-const LEFTOVERS = [
+/** What a take and its trimming leave in the directory. */
+const TAKE_FILES = [
   'app.log',
   'bundle',
   'captions.vtt',
@@ -54,6 +55,29 @@ const slug = (text: string) =>
     .slice(0, 48);
 
 /**
+ * Clears the directory for a new take, whose files would otherwise mix with the last one's. A take that became a video
+ * is kept in `previous`, where one that failed never replaces it.
+ */
+const setAside = Effect.fnUntraced(function* (out: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const previous = path.join(out, 'previous');
+  const keep = yield* fs.exists(path.join(out, 'demo.mp4'));
+  if (keep) {
+    yield* fs.remove(previous, { recursive: true, force: true });
+    yield* fs.makeDirectory(previous);
+  }
+  yield* Effect.forEach(TAKE_FILES, (name) => {
+    const file = path.join(out, name);
+    return keep
+      ? Effect.flatMap(fs.exists(file), (there) =>
+          there ? fs.rename(file, path.join(previous, name)) : Effect.void,
+        )
+      : fs.remove(file, { recursive: true, force: true });
+  });
+});
+
+/**
  * A browser, or one for each person in the demo, kept open and recording while ops arrive one at a time. Each op can be
  * chosen from what the last one showed, which a script written up front cannot do.
  */
@@ -64,10 +88,9 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     ChildProcessSpawner.ChildProcessSpawner | Ffmpeg | FileSystem.FileSystem | Path.Path
   >();
   yield* fs.makeDirectory(options.out, { recursive: true });
-  // The last take's results would otherwise be mistaken for this one's.
-  yield* Effect.forEach(LEFTOVERS, (name) =>
-    fs.remove(path.join(options.out, name), { recursive: true, force: true }),
-  );
+  if (options.mode === 'record') {
+    yield* setAside(options.out);
+  }
 
   const first = yield* makeActor(options, options.peers[0]);
   const others = yield* Effect.forEach(options.peers.slice(1), (name) => makeActor(options, name), {
@@ -79,19 +102,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   const clock = yield* Clock.Clock;
   const time = () => clock.currentTimeMillisUnsafe();
 
-  let inFlight = 0;
-  let lastOpAt = time();
-  const idle = () => inFlight === 0 && time() - lastOpAt > options.idleTimeout;
-  const busy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => inFlight++),
-      () => effect,
-      () =>
-        Effect.sync(() => {
-          inFlight--;
-          lastOpAt = time();
-        }),
-    );
+  const activity = yield* makeActivity;
 
   /** The first frame of the recording. Every recorder is cut at the same instant, so their videos line up. */
   let started = time();
@@ -109,7 +120,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       },
       fps: options.fps,
       quality: 92,
-      idle,
+      idle: () => activity.idleFor() > options.idleTimeout,
     }).pipe(Effect.map((recorder) => ({ actor, recorder })));
   const recorders: ReadonlyArray<{ actor: Actor; recorder: Recorder }> =
     options.mode === 'manual'
@@ -255,7 +266,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
         return yield* found;
       }
       return yield* found[name](input);
-    }).pipe(busy);
+    }).pipe(activity.during);
 
   const demoFor = (peer: string | undefined, signal: AbortSignal): Demo => {
     const op =
@@ -535,10 +546,19 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
 
   const describe = Effect.gen(function* () {
     const page = first.page;
-    const inspected = yield* Effect.tryPromise({
+    let warning: string | undefined;
+    const inspected: Awaited<ReturnType<NonNullable<typeof options.inspect>>> = yield* Effect.tryPromise({
       try: async () => (await options.inspect?.({ page })) ?? {},
       catch: failedTo('run `inspect` from the config'),
-    });
+    }).pipe(
+      // It only adds facts to the demo's page, and the recording is worth more than those.
+      Effect.catch(({ message }) =>
+        Effect.sync(() => {
+          warning = message;
+          return {};
+        }),
+      ),
+    );
     const directory = flow ? path.dirname(flow.file) : path.resolve('.');
     const checkout = yield* readCheckout(directory);
     const details = Object.entries(inspected).filter(([, value]) => value !== undefined && value !== null);
@@ -564,7 +584,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
           }
         : {}),
     };
-    return recording;
+    return { recording, warning };
   });
 
   /** Encodes the recording and writes the timeline beside it. The browser closes with the session's scope. */
@@ -573,7 +593,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       const none: Take = {};
       return none;
     }
-    const recording = yield* describe;
+    const { recording, warning } = yield* describe;
     const at = time();
     const video = path.join(options.out, 'session.webm');
     const recorded = yield* Effect.forEach(
@@ -628,16 +648,16 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     };
     const timelineFile = path.join(options.out, 'timeline.json');
     yield* writeJson(timelineFile, timeline);
-    const lost = recorded.find((each) => each.lost)?.lost;
-    const take: Take = { video, seconds, timeline: timelineFile, ...(lost ? { warning: lost } : {}) };
+    const warnings = [recorded.find((each) => each.lost)?.lost, warning].filter(Boolean).join('\n');
+    const take: Take = { video, seconds, timeline: timelineFile, ...(warnings ? { warning: warnings } : {}) };
     return take;
-  }).pipe(busy, Effect.provideContext(services));
+  }).pipe(activity.during, Effect.provideContext(services));
 
   return {
     open,
     perform,
     run: (...args: Parameters<typeof runFlow>) =>
-      busy(runFlow(...args)).pipe(Effect.provideContext(services)),
+      activity.during(runFlow(...args)).pipe(Effect.provideContext(services)),
     running: () => abort !== undefined,
     finish,
     status: () => status,
@@ -648,6 +668,8 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       const names = loaded.flow.steps.map(({ name }) => name);
       return { steps: names, next: next < names.length ? next + 1 : null };
     }, Effect.provideContext(services)),
+    /** Resolves when nothing has happened for so long that the session was probably forgotten. */
+    forgotten: options.endAfter === undefined ? Effect.never : activity.quiet(options.endAfter),
     /** Resolves when the window is closed. */
     closed: Effect.callback<void>((resume) => {
       first.context.once('close', () => resume(Effect.void));

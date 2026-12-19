@@ -57,6 +57,17 @@ const domQuiet = () =>
     }
   });
 
+/** The click lands in the middle of the field, which may be in the middle of its text. */
+const caretToEnd = (element: Element) => {
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    try {
+      element.setSelectionRange(element.value.length, element.value.length);
+    } catch {
+      // Some kinds of input, such as `email`, have no selection to set.
+    }
+  }
+};
+
 /** Adopted rather than inserted, so a content security policy does not block it. */
 const adoptStyles = (css: string) => {
   const sheet = new CSSStyleSheet();
@@ -288,8 +299,12 @@ export const makeActor = Effect.fn('makeActor')(function* (
     const target = yield* locateVisible(input);
     const timeout = input.timeout ?? options.actionTimeout;
     yield* attempt(() => target.waitFor({ state: 'visible', timeout }));
+    // Someone already in a field goes on typing. A click would move their place in it.
+    const focused =
+      entry?.kind === 'type' &&
+      (yield* attempt(() => target.evaluate((element) => element.matches(':focus-within'))));
     if (!onCamera) {
-      return { target, timeout };
+      return { target, timeout, focused };
     }
     yield* cadence;
     yield* attempt(() => target.scrollIntoViewIfNeeded({ timeout }));
@@ -298,14 +313,14 @@ export const makeActor = Effect.fn('makeActor')(function* (
       const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       yield* moveTo(point, input.dwell ?? options.dwell);
       if (entry) {
-        yield* paint('click', point);
+        yield* focused ? Effect.void : paint('click', point);
         if (options.feed) {
           yield* paint('event', { ...entry, label: yield* nameOf(target, input) });
         }
         yield* Effect.sleep(150);
       }
     }
-    return { target, timeout };
+    return { target, timeout, focused };
   });
 
   const centerOf = Effect.fnUntraced(function* (
@@ -396,7 +411,14 @@ export const makeActor = Effect.fn('makeActor')(function* (
         return {};
       }),
       type: Effect.fnUntraced(function* (input: OpInput<'type'>) {
-        const { target } = yield* pointAt(input, { kind: 'type', detail: shorten(input.value, 140) });
+        const { target, timeout, focused } = yield* pointAt(input, {
+          kind: 'type',
+          detail: shorten(input.value, 140),
+        });
+        if (!focused) {
+          yield* attempt(() => target.click({ timeout }));
+          yield* attempt(() => target.evaluate(caretToEnd));
+        }
         // Typing has no deadline: a long text takes as long as it takes.
         yield* attempt(() =>
           target.pressSequentially(input.value, { delay: onCamera ? (input.delay ?? 50) : 0, timeout: 0 }),

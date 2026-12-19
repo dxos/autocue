@@ -54,6 +54,21 @@ describe('session', () => {
     assert.strictEqual((await run('do', 'click', 'text=Only a title')).code, 1);
   });
 
+  test('typing clicks the field once, and goes on from the end of what is there', async () => {
+    const { ok } = workspace;
+    await ok('open');
+    const read = async (expr: string) => JSON.parse(await ok('do', 'eval', `expr=${expr}`)).value;
+    await read(
+      `(() => { const field = document.querySelector('[name=title]'); field.value = 'Book the train to the coast and back again'; field.blur(); window.clicks = 0; field.addEventListener('click', () => window.clicks++); })()`,
+    );
+    await ok('do', 'type', 'selector=[name=title]', 'value= on');
+    await ok('do', 'type', 'selector=[name=title]', 'value= Friday');
+    assert.deepStrictEqual(await read(`[document.querySelector('[name=title]').value, window.clicks]`), [
+      'Book the train to the coast and back again on Friday',
+      1,
+    ]);
+  });
+
   test('a failed step is fixed and carried on from, and leaves one chapter', async () => {
     const { ok, run, directory, out } = workspace;
     const file = join(directory, 'demo.flow.mjs');
@@ -97,7 +112,7 @@ describe('session', () => {
 
   test('init keeps the config that is already there', async () => {
     const { ok, directory } = workspace;
-    assert.match(await ok('init'), /kept .*autocue\.config\.json.*\nwrote demo\.flow\.mjs/);
+    assert.match(await ok('init'), /kept .*autocue\.config\.ts.*\nwrote demo\.flow\.mjs/);
     assert.isFalse(existsSync(join(directory, 'autocue.config.mjs')));
     assert.match(await ok('record', 'demo.flow.mjs'), /✓ 2\/2 Read the page/);
   });
