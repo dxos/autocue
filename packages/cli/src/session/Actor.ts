@@ -1,5 +1,6 @@
-import { Effect, FileSystem, Path } from 'effect';
 import { appendFileSync } from 'node:fs';
+
+import { Effect, FileSystem, Path } from 'effect';
 import { type BrowserContext, chromium, type ConsoleMessage, type Locator, type Page } from 'playwright';
 
 import { pageScript } from '../Assets.ts';
@@ -35,7 +36,8 @@ export const keyLabel = (chord: string) =>
     .map((key) => KEY_SYMBOLS[key] ?? key.replace(/^(Key|Digit)/, ''))
     .join(' ');
 
-const shorten = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit - 1)}\u2026` : text);
+const shorten = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit - 1)}\u2026` : text;
 
 type Target = Pick<OpInput<'click'>, 'selector' | 'text' | 'exact' | 'timeout' | 'label' | 'dwell'>;
 
@@ -86,12 +88,18 @@ const launch = Effect.fn('launch')(function* (options: SessionOptions, profile: 
   };
   const open = async (): Promise<{ context: BrowserContext; close: () => Promise<void> }> => {
     if (profile) {
-      const context = await chromium.launchPersistentContext(profile, { ...launchOptions, ...contextOptions });
+      const context = await chromium.launchPersistentContext(profile, {
+        ...launchOptions,
+        ...contextOptions,
+      });
       return { context, close: () => context.close() };
     }
     const browser = await chromium.launch(launchOptions);
     const { storageState } = options.browser;
-    const context = await browser.newContext({ ...contextOptions, ...(storageState ? { storageState } : {}) });
+    const context = await browser.newContext({
+      ...contextOptions,
+      ...(storageState ? { storageState } : {}),
+    });
     return { context, close: () => browser.close() };
   };
   const { context } = yield* Effect.acquireRelease(
@@ -103,7 +111,9 @@ const launch = Effect.fn('launch')(function* (options: SessionOptions, profile: 
           return fail('Chromium is not installed. Run `npx playwright install chromium`.');
         }
         if (/ProcessSingleton|already in use/.test(message)) {
-          return fail(`the profile ${profile} is open in another window. Close it, or pass another --profile.`);
+          return fail(
+            `the profile ${profile} is open in another window. Close it, or pass another --profile.`,
+          );
         }
         return fail(`could not start the browser: ${message}`);
       },
@@ -125,7 +135,12 @@ const tapConsole = (page: Page, file: string, peer: string | undefined) => {
   );
   page.on('pageerror', (error) => write('error', 'exception', error.stack ?? error.message));
   page.on('requestfailed', (request) =>
-    write('error', 'request', `${request.method()} ${request.failure()?.errorText ?? 'failed'}`, request.url()),
+    write(
+      'error',
+      'request',
+      `${request.method()} ${request.failure()?.errorText ?? 'failed'}`,
+      request.url(),
+    ),
   );
   page.on('response', (response) => {
     if (response.status() >= 400) {
@@ -138,21 +153,28 @@ const tapConsole = (page: Page, file: string, peer: string | undefined) => {
  * One browser and the gestures made in it, with the cursor and captions drawn over the page. A demo has one, or one for
  * each of its `peers`.
  */
-export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptions, name: string | undefined) {
+export const makeActor = Effect.fn('makeActor')(function* (
+  options: SessionOptions,
+  name: string | undefined,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   // On disk even when it is thrown away: an incognito context loses a site's file storage soon after its last tab closes.
   const profile = options.profile
     ? path.join(options.profile, ...(name ? [name.toLowerCase()] : []))
     : name && !options.browser.storageState
-      ? yield* fs.makeTempDirectoryScoped({ prefix: 'autocue-' }).pipe(Effect.mapError(failedTo('make a profile')))
+      ? yield* fs
+          .makeTempDirectoryScoped({ prefix: 'autocue-' })
+          .pipe(Effect.mapError(failedTo('make a profile')))
       : undefined;
   const context = yield* launch(options, profile);
   const script = yield* pageScript;
   const manual = options.mode === 'manual';
   yield* attempt(() => context.addInitScript({ content: script }));
   if (!manual) {
-    yield* attempt(() => context.addInitScript(adoptStyles, `:root { caret-animation: manual; }\n${options.css ?? ''}`));
+    yield* attempt(() =>
+      context.addInitScript(adoptStyles, `:root { caret-animation: manual; }\n${options.css ?? ''}`),
+    );
   }
   const page = context.pages()[0] ?? (yield* attempt(() => context.newPage()));
   page.setDefaultTimeout(options.actionTimeout);
@@ -202,16 +224,17 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
   const nameOf = (target: Locator, given: Target) =>
     given.label === undefined
       ? attempt(() =>
-          target.evaluate((element) =>
-            [
-              element.getAttribute('aria-label'),
-              element.getAttribute('title'),
-              element instanceof HTMLElement ? element.innerText : undefined,
-              element.getAttribute('placeholder'),
-            ]
-              .find((text) => text?.trim())
-              ?.trim()
-              .split('\n')[0],
+          target.evaluate(
+            (element) =>
+              [
+                element.getAttribute('aria-label'),
+                element.getAttribute('title'),
+                element instanceof HTMLElement ? element.innerText : undefined,
+                element.getAttribute('placeholder'),
+              ]
+                .find((text) => text?.trim())
+                ?.trim()
+                .split('\n')[0],
           ),
         ).pipe(
           Effect.orElseSucceed(() => undefined),
@@ -251,7 +274,10 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
   });
 
   /** Brings the cursor to a target and rests there, so a viewer sees what is about to be chosen before it changes. */
-  const pointAt = Effect.fnUntraced(function* (input: Target, entry?: { kind: FeedEntry['kind']; detail?: string }) {
+  const pointAt = Effect.fnUntraced(function* (
+    input: Target,
+    entry?: { kind: FeedEntry['kind']; detail?: string },
+  ) {
     const target = yield* locate(input);
     const timeout = input.timeout ?? options.actionTimeout;
     yield* attempt(() => target.waitFor({ state: 'visible', timeout }));
@@ -275,7 +301,11 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
     return { target, timeout };
   });
 
-  const centerOf = Effect.fnUntraced(function* (selector: string | undefined, point: Point | undefined, end: string) {
+  const centerOf = Effect.fnUntraced(function* (
+    selector: string | undefined,
+    point: Point | undefined,
+    end: string,
+  ) {
     if (point) {
       return point;
     }
@@ -293,18 +323,22 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
   const navigate = Effect.fnUntraced(function* (to: string | undefined) {
     const url = URL.parse(to ?? options.url ?? '', options.url);
     if (!url) {
-      return yield* fail(to === undefined ? 'no url to open. Pass one, or set `url` in autocue.config.' : `${to} is not a url`);
+      return yield* fail(
+        to === undefined ? 'no url to open. Pass one, or set `url` in autocue.config.' : `${to} is not a url`,
+      );
     }
-    yield* attempt(() => page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: options.readyTimeout }));
+    yield* attempt(() =>
+      page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: options.readyTimeout }),
+    );
     if (options.ready === undefined) {
       yield* attempt(() => page.waitForLoadState('load', { timeout: options.readyTimeout }));
       // A redirect in the page's own script replaces the document being watched; the new one is watched instead.
       yield* attempt(() => page.evaluate(domQuiet)).pipe(Effect.retry({ times: 5 }));
     } else {
       const { ready, readyTimeout } = options;
-      yield* attempt(() => page.locator(ready).first().waitFor({ state: 'visible', timeout: readyTimeout })).pipe(
-        Effect.mapError(() => fail(`${url.href} was not ready: no ${ready} within ${readyTimeout} ms`)),
-      );
+      yield* attempt(() =>
+        page.locator(ready).first().waitFor({ state: 'visible', timeout: readyTimeout }),
+      ).pipe(Effect.mapError(() => fail(`${url.href} was not ready: no ${ready} within ${readyTimeout} ms`)));
     }
     yield* Effect.sleep(options.settle);
     if (onCamera) {
@@ -346,7 +380,10 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
         return {};
       }),
       fill: Effect.fnUntraced(function* (input: OpInput<'fill'>) {
-        const { target, timeout } = yield* pointAt(input, { kind: 'type', detail: shorten(input.value, 140) });
+        const { target, timeout } = yield* pointAt(input, {
+          kind: 'type',
+          detail: shorten(input.value, 140),
+        });
         yield* attempt(() => target.fill(input.value, { timeout }));
         yield* gestured;
         return {};
@@ -354,7 +391,9 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
       type: Effect.fnUntraced(function* (input: OpInput<'type'>) {
         const { target } = yield* pointAt(input, { kind: 'type', detail: shorten(input.value, 140) });
         // Typing has no deadline: a long text takes as long as it takes.
-        yield* attempt(() => target.pressSequentially(input.value, { delay: onCamera ? (input.delay ?? 50) : 0, timeout: 0 }));
+        yield* attempt(() =>
+          target.pressSequentially(input.value, { delay: onCamera ? (input.delay ?? 50) : 0, timeout: 0 }),
+        );
         yield* gestured;
         return {};
       }),
@@ -380,7 +419,10 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
         if (onCamera) {
           yield* moveTo(from, options.dwell);
           yield* paint('click', from);
-          yield* paint('event', { kind: 'drag', label: input.label ?? `${input.from ?? 'here'} \u2192 ${input.to ?? 'there'}` });
+          yield* paint('event', {
+            kind: 'drag',
+            label: input.label ?? `${input.from ?? 'here'} \u2192 ${input.to ?? 'there'}`,
+          });
         }
         yield* attempt(() => page.mouse.move(from.x, from.y));
         yield* attempt(() => page.mouse.down());
@@ -416,7 +458,9 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
       }),
       waitFor: Effect.fnUntraced(function* (input: OpInput<'waitFor'>) {
         const target = yield* locate(input);
-        yield* attempt(() => target.waitFor({ state: input.state ?? 'visible', timeout: input.timeout ?? 30_000 }));
+        yield* attempt(() =>
+          target.waitFor({ state: input.state ?? 'visible', timeout: input.timeout ?? 30_000 }),
+        );
         return {};
       }),
       text: Effect.fnUntraced(function* (input: OpInput<'text'>) {
@@ -438,7 +482,12 @@ export const makeActor = Effect.fn('makeActor')(function* (options: SessionOptio
       eval: Effect.fnUntraced(function* (input: OpInput<'eval'>) {
         const id = `eval-${Date.now()}`;
         if (onCamera) {
-          yield* paint('event', { kind: 'eval', label: input.label ?? 'eval', detail: shorten(input.expr, 240), id });
+          yield* paint('event', {
+            kind: 'eval',
+            label: input.label ?? 'eval',
+            detail: shorten(input.expr, 240),
+            id,
+          });
         }
         const value: unknown = yield* attempt(() => page.evaluate(input.expr)).pipe(
           Effect.tapError((error) => paint('resolve', id, false, shorten(error.message, 160))),

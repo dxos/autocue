@@ -23,4 +23,5 @@ export const describeCause = (cause: unknown, lines = 6): string => {
 export const fail = (message: string) => new AutocueError({ message });
 
 /** Wraps a failure with what was being done: `could not read a.json: …`. */
-export const failedTo = (doing: string) => (cause: unknown) => fail(`could not ${doing}: ${describeCause(cause)}`);
+export const failedTo = (doing: string) => (cause: unknown) =>
+  fail(`could not ${doing}: ${describeCause(cause)}`);

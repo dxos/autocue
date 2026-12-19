@@ -107,7 +107,9 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       idle,
     }).pipe(Effect.map((recorder) => ({ actor, recorder })));
   const recorders: ReadonlyArray<{ actor: Actor; recorder: Recorder }> =
-    options.mode === 'manual' ? [] : yield* Effect.forEach(actors, startRecorderFor, { concurrency: 'unbounded' });
+    options.mode === 'manual'
+      ? []
+      : yield* Effect.forEach(actors, startRecorderFor, { concurrency: 'unbounded' });
 
   const everyone = <A>(use: (actor: Actor) => Effect.Effect<A, AutocueError>) =>
     Effect.forEach(actors, use, { concurrency: 'unbounded', discard: true });
@@ -139,7 +141,9 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   };
 
   /** Shows a caption on the page, or keeps it for the band under the panes when there are several. */
-  const showCaption = Effect.fnUntraced(function* (caption: { title: string; subtitle?: string | undefined } | undefined) {
+  const showCaption = Effect.fnUntraced(function* (
+    caption: { title: string; subtitle?: string | undefined } | undefined,
+  ) {
     if (options.captions && !together) {
       yield* first.setState({ caption });
     }
@@ -231,7 +235,14 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
 
   const handlersOf = (name: string | undefined) => {
     const found = name === undefined ? firstHandlers : handlers.get(peerKey(name));
-    return found ?? fail(together ? `there is no ${name} here, only ${options.peers.join(', ')}` : `this session has no \`peers\`, so no ${name}`);
+    return (
+      found ??
+      fail(
+        together
+          ? `there is no ${name} here, only ${options.peers.join(', ')}`
+          : `this session has no \`peers\`, so no ${name}`,
+      )
+    );
   };
 
   /** Checks the input, then performs the op. */
@@ -324,27 +335,42 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   const open = Effect.fn('open')(function* (from?: Flow) {
     const present = from?.boot?.map(peerKey);
     const booting = present ? actors.filter(({ name }) => name && present.includes(peerKey(name))) : actors;
-    yield* Effect.forEach(booting, (actor) => actor.ops.goto(from?.url === undefined ? {} : { url: from.url }), {
-      concurrency: 'unbounded',
-      discard: true,
-    });
+    yield* Effect.forEach(
+      booting,
+      (actor) => actor.ops.goto(from?.url === undefined ? {} : { url: from.url }),
+      {
+        concurrency: 'unbounded',
+        discard: true,
+      },
+    );
     if (!booted) {
       booted = true;
       yield* cut;
     }
   });
 
-  const shoot = Effect.fnUntraced(function* (index: number, step: Step) {
-    const directory = path.join(options.out, 'steps');
-    yield* fs.makeDirectory(directory, { recursive: true });
-    const files = actors.map(({ name }) =>
-      path.join(directory, [String(index + 1).padStart(2, '0'), slug(step.name), ...(name ? [slug(name)] : [])].join('-') + '.png'),
-    );
-    yield* Effect.forEach(actors, ({ page }, at) => attempt(() => page.screenshot({ path: files[at] ?? '' })), {
-      concurrency: 'unbounded',
-    });
-    return files[0];
-  }, Effect.orElseSucceed(() => undefined));
+  const shoot = Effect.fnUntraced(
+    function* (index: number, step: Step) {
+      const directory = path.join(options.out, 'steps');
+      yield* fs.makeDirectory(directory, { recursive: true });
+      const files = actors.map(({ name }) =>
+        path.join(
+          directory,
+          [String(index + 1).padStart(2, '0'), slug(step.name), ...(name ? [slug(name)] : [])].join('-') +
+            '.png',
+        ),
+      );
+      yield* Effect.forEach(
+        actors,
+        ({ page }, at) => attempt(() => page.screenshot({ path: files[at] ?? '' })),
+        {
+          concurrency: 'unbounded',
+        },
+      );
+      return files[0];
+    },
+    Effect.orElseSucceed(() => undefined),
+  );
 
   const runStep = (step: Step) =>
     Effect.tryPromise({
@@ -362,7 +388,10 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
         })
       : Effect.succeed(false);
 
-  const runSteps = Effect.fnUntraced(function* (input: ControlInput<'run'>, report: (result: StepResult) => Effect.Effect<void>) {
+  const runSteps = Effect.fnUntraced(function* (
+    input: ControlInput<'run'>,
+    report: (result: StepResult) => Effect.Effect<void>,
+  ) {
     const loaded = yield* use(input.file);
     const { steps, title, url } = loaded.flow;
     const refer = Effect.fnUntraced(function* (ref: string | number) {
@@ -376,7 +405,13 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     const advance = (change: Partial<RunStatus>) => {
       status = { ...status, next: next < steps.length ? next + 1 : null, results: [...results], ...change };
     };
-    status = { state: 'running', file: loaded.file, steps: steps.map(({ name }) => name), next: null, results: [] };
+    status = {
+      state: 'running',
+      file: loaded.file,
+      steps: steps.map(({ name }) => name),
+      next: null,
+      results: [],
+    };
     const add = (result: StepResult) => {
       results.push(result);
       advance({});
@@ -444,7 +479,8 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
         yield* openTitle({ value: title });
       }
       // A chapter opens on its own caption, not on the last one fading out.
-      const after = options.captions && !together && entries.some(({ kind }) => kind === 'caption') ? CAPTION_FADE_MS : 0;
+      const after =
+        options.captions && !together && entries.some(({ kind }) => kind === 'caption') ? CAPTION_FADE_MS : 0;
       addEntry('chapter', step.name, {
         after,
         narration: step.narration === false ? undefined : (step.narration ?? step.name),
@@ -452,9 +488,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
       const caption = step.caption === false ? '' : (step.caption ?? step.name);
       addEntry('caption', caption, { subtitle: step.subtitle, after });
       yield* showCaption(caption ? { title: caption, subtitle: step.subtitle } : undefined);
-      yield* runStep(step).pipe(
-        Effect.catch(failed(index, step, false)),
-      );
+      yield* runStep(step).pipe(Effect.catch(failed(index, step, false)));
       yield* Effect.sleep(step.pace ?? options.pace);
       rollback = entries.length;
       const screenshot = yield* shoot(index, step);
@@ -549,7 +583,9 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
         const file = actor.name ? path.join(options.out, `${slug(actor.name)}.webm`) : video;
         return recorder.stop(at, file).pipe(
           Effect.map((result) => ({ ...result, file, name: actor.name ?? '' })),
-          Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('encode the recording')(error))),
+          Effect.mapError((error) =>
+            error instanceof AutocueError ? error : failedTo('encode the recording')(error),
+          ),
         );
       },
       { concurrency: 'unbounded' },
@@ -580,7 +616,9 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
             ...(flow.flow.prompt ? { prompt: flow.flow.prompt } : {}),
           }
         : {}),
-      ...(together ? { peers: recorded.map(({ name, file }) => ({ name, video: path.basename(file) })) } : {}),
+      ...(together
+        ? { peers: recorded.map(({ name, file }) => ({ name, video: path.basename(file) })) }
+        : {}),
     };
     const timelineFile = path.join(options.out, 'timeline.json');
     yield* writeJson(timelineFile, timeline);
@@ -592,7 +630,8 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
   return {
     open,
     perform,
-    run: (...args: Parameters<typeof runFlow>) => busy(runFlow(...args)).pipe(Effect.provideContext(services)),
+    run: (...args: Parameters<typeof runFlow>) =>
+      busy(runFlow(...args)).pipe(Effect.provideContext(services)),
     running: () => abort !== undefined,
     finish,
     status: () => status,

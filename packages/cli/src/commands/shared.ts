@@ -59,7 +59,9 @@ export const keepBoot = Flag.Boolean('keep-boot').pipe(
 
 /** A path or undefined from an optional flag. */
 export const optionalPath = (option: Option.Option<string>) =>
-  Effect.map(Path.Path, (path) => Option.match(option, { onNone: () => undefined, onSome: (value) => path.resolve(value) }));
+  Effect.map(Path.Path, (path) =>
+    Option.match(option, { onNone: () => undefined, onSome: (value) => path.resolve(value) }),
+  );
 
 export const seconds = (value: number) => {
   const minutes = Math.floor(value / 60);

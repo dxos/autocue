@@ -1,12 +1,21 @@
-import { NodeHttpServer } from '@effect/platform-node';
-import { ByteSize, Deferred, Effect, FileSystem, Path, Schema } from 'effect';
-import { HttpIncomingMessage, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 
+import { NodeHttpServer } from '@effect/platform-node';
+import { ByteSize, Deferred, Effect, FileSystem, Path, Schema } from 'effect';
+import { HttpIncomingMessage, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
+
 import { AutocueError, fail, failedTo } from '../AutocueError.ts';
 import { writeJson } from '../Timeline.ts';
-import { type ControlInput, type ControlName, Controls, Inputs, isControlName, isOpName, type Take } from './Ops.ts';
+import {
+  type ControlInput,
+  type ControlName,
+  Controls,
+  Inputs,
+  isControlName,
+  isOpName,
+  type Take,
+} from './Ops.ts';
 import type { Session } from './Session.ts';
 
 /**
@@ -23,7 +32,9 @@ export const sessionFile = (out: string) => Effect.map(Path.Path, (path) => path
 const Command = Schema.Struct({ op: Schema.String, input: Schema.Unknown });
 
 const matches = (given: string | undefined, token: string) =>
-  given !== undefined && given.length === token.length && timingSafeEqual(Buffer.from(given), Buffer.from(token));
+  given !== undefined &&
+  given.length === token.length &&
+  timingSafeEqual(Buffer.from(given), Buffer.from(token));
 
 /** Serves the session until `stop` is asked for, and answers with the take. */
 export const serveSession = Effect.fn('serveSession')(function* (session: Session, out: string) {
@@ -32,7 +43,9 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
   const token = randomUUID();
   const stopped = yield* Deferred.make<Take>();
 
-  const controls: { [Name in ControlName]: (input: ControlInput<Name>) => Effect.Effect<unknown, AutocueError> } = {
+  const controls: {
+    [Name in ControlName]: (input: ControlInput<Name>) => Effect.Effect<unknown, AutocueError>;
+  } = {
     abort: () => session.abort.pipe(Effect.as({})),
     // Answered at once, as a flow can take far longer than a request should: `status` says how it goes.
     run: Effect.fnUntraced(function* (input) {
@@ -57,11 +70,18 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
     const request = yield* HttpServerRequest.HttpServerRequest;
     // Before the body is read, so a caller without the token cannot make this process hold anything.
     if (!matches(request.headers[TOKEN_HEADER], token)) {
-      return HttpServerResponse.jsonUnsafe({ ok: false, error: `missing or wrong ${TOKEN_HEADER}` }, { status: 403 });
+      return HttpServerResponse.jsonUnsafe(
+        { ok: false, error: `missing or wrong ${TOKEN_HEADER}` },
+        { status: 403 },
+      );
     }
     const result = yield* Effect.gen(function* () {
-      const body = yield* request.json.pipe(Effect.mapError(() => fail('the body is not JSON, or is over 64 KB')));
-      const { op, input } = yield* Schema.decodeUnknownEffect(Command)(body).pipe(Effect.mapError(failedTo('read the op')));
+      const body = yield* request.json.pipe(
+        Effect.mapError(() => fail('the body is not JSON, or is over 64 KB')),
+      );
+      const { op, input } = yield* Schema.decodeUnknownEffect(Command)(body).pipe(
+        Effect.mapError(failedTo('read the op')),
+      );
       if (isOpName(op)) {
         return yield* session.perform(op, input);
       }
@@ -71,10 +91,15 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
     }).pipe(
       Effect.flatMap((result) =>
         // Inside the recovery below: `eval` can return something JSON cannot hold.
-        Effect.try({ try: () => HttpServerResponse.jsonUnsafe({ ok: true, result }), catch: failedTo('send the result') }),
+        Effect.try({
+          try: () => HttpServerResponse.jsonUnsafe({ ok: true, result }),
+          catch: failedTo('send the result'),
+        }),
       ),
       // A gesture that failed is something to act on. Ending the session would lose the recording of it.
-      Effect.catch((error) => Effect.succeed(HttpServerResponse.jsonUnsafe({ ok: false, error: error.message }))),
+      Effect.catch((error) =>
+        Effect.succeed(HttpServerResponse.jsonUnsafe({ ok: false, error: error.message })),
+      ),
     );
     return result;
   }).pipe(Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.kibibytes(64)));
@@ -89,10 +114,12 @@ export const serveSession = Effect.fn('serveSession')(function* (session: Sessio
   const file = yield* sessionFile(out);
   yield* Effect.acquireRelease(
     // Created empty with its permissions first, so the token is never in a file others can read.
-    fs.writeFileString(file, '', { mode: 0o600 }).pipe(
-      Effect.mapError(failedTo(`write ${file}`)),
-      Effect.andThen(writeJson(file, { url, token, pid: process.pid })),
-    ),
+    fs
+      .writeFileString(file, '', { mode: 0o600 })
+      .pipe(
+        Effect.mapError(failedTo(`write ${file}`)),
+        Effect.andThen(writeJson(file, { url, token, pid: process.pid })),
+      ),
     () => Effect.ignore(fs.remove(file)),
   );
   return { url, stopped: Deferred.await(stopped) };

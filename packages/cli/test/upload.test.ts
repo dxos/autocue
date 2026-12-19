@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+
 import { assert, describe, onTestFinished, test } from 'vitest';
 
 import { makeWorkspace } from './harness.ts';
@@ -40,8 +41,21 @@ describe('upload', () => {
     const bundle = join(directory, 'bundle');
     mkdirSync(join(bundle, 'plan'), { recursive: true });
     const recording = { at: '', autocue: '', url: '', browser: '', platform: '', viewport: '', theme: '' };
-    const demo = { id: 'plan', title: 'Plan', seconds: 1, width: 1, height: 1, videos: [], poster: '', chapters: [], recording };
-    writeFileSync(join(bundle, 'autocue.json'), JSON.stringify({ format: 'autocue@2', title: 'My demo', demos: [demo] }));
+    const demo = {
+      id: 'plan',
+      title: 'Plan',
+      seconds: 1,
+      width: 1,
+      height: 1,
+      videos: [],
+      poster: '',
+      chapters: [],
+      recording,
+    };
+    writeFileSync(
+      join(bundle, 'autocue.json'),
+      JSON.stringify({ format: 'autocue@2', title: 'My demo', demos: [demo] }),
+    );
     writeFileSync(join(bundle, 'index.html'), 'page');
     writeFileSync(join(bundle, 'plan/demo.mp4'), 'video');
 

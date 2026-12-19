@@ -1,7 +1,8 @@
-// Builds what the CLI serves rather than runs: the overlay injected into recorded pages, and the player page.
-import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+// Builds what the CLI serves rather than runs: the overlay injected into recorded pages, and the player page.
+import { build } from 'esbuild';
 
 const local = (path) => fileURLToPath(new URL(path, import.meta.url));
 

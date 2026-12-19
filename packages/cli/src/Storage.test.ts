@@ -16,7 +16,10 @@ describe('Storage', () => {
       },
       now: new Date('2013-05-24T00:00:00Z'),
     });
-    assert.include(headers['authorization'], 'f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41');
+    assert.include(
+      headers['authorization'],
+      'f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41',
+    );
   });
 
   test('a key is escaped as S3 escapes it', () => {

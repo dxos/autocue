@@ -1,5 +1,6 @@
-import { Effect, Predicate } from 'effect';
 import { pathToFileURL } from 'node:url';
+
+import { Effect, Predicate } from 'effect';
 
 import { fail, failedTo } from './AutocueError.ts';
 

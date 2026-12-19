@@ -36,15 +36,28 @@ describe('Pack', () => {
         },
       ],
     };
-    const page = renderPage('<title>{{TITLE}}</title><script type="application/json">{{MANIFEST}}</script>', manifest);
+    const page = renderPage(
+      '<title>{{TITLE}}</title><script type="application/json">{{MANIFEST}}</script>',
+      manifest,
+    );
     assert.include(page, '<title>&lt;b&gt;$&amp; &quot;quoted&quot;</title>');
     const embedded = /<script type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? '';
     assert.deepStrictEqual(JSON.parse(embedded), manifest);
   });
 
   test('a prompt names the commit only when the commit holds the flow', () => {
-    const timeline: Timeline = { version: 1, video: 'session.webm', seconds: 1, entries: [], speed: [], recording };
-    assert.match(reproducePrompt(timeline, 'web/a.flow.ts', true), /^Check out commit abc123 \(branch main\)\./);
+    const timeline: Timeline = {
+      version: 1,
+      video: 'session.webm',
+      seconds: 1,
+      entries: [],
+      speed: [],
+      recording,
+    };
+    assert.match(
+      reproducePrompt(timeline, 'web/a.flow.ts', true),
+      /^Check out commit abc123 \(branch main\)\./,
+    );
     assert.notInclude(reproducePrompt(timeline, 'web/a.flow.ts', false), 'abc123');
   });
 });

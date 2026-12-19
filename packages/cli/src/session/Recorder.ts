@@ -1,5 +1,6 @@
-import { Effect, FileSystem, Path } from 'effect';
 import { copyFileSync, rmSync, writeFileSync } from 'node:fs';
+
+import { Effect, FileSystem, Path } from 'effect';
 import type { Page } from 'playwright';
 
 import { fail, failedTo } from '../AutocueError.ts';
@@ -46,7 +47,11 @@ export const concatList = (frames: ReadonlyArray<Frame>, endMs: number): string 
   return `${lines.join('\n')}\n`;
 };
 
-export const startRecorder = Effect.fn('startRecorder')(function* (page: Page, at: number, options: RecorderOptions) {
+export const startRecorder = Effect.fn('startRecorder')(function* (
+  page: Page,
+  at: number,
+  options: RecorderOptions,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const ffmpeg = yield* Ffmpeg;
@@ -131,11 +136,33 @@ export const startRecorder = Effect.fn('startRecorder')(function* (page: Page, a
       const { width, height } = size;
       // JPEG frames are full range in BT.601 and video is limited range in BT.709; unconverted, players shift the colours.
       const color = 'in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709';
-      const tags = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+      const tags = [
+        '-color_range',
+        'tv',
+        '-colorspace',
+        'bt709',
+        '-color_primaries',
+        'bt709',
+        '-color_trc',
+        'bt709',
+      ];
       const fit = `scale=${width}:${height}:force_original_aspect_ratio=decrease:${color},pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`;
       yield* ffmpeg.run([
         ...['-f', 'concat', '-safe', '0', '-i', list, '-vf', `${fit},format=yuv420p`, '-fps_mode', 'vfr'],
-        ...['-c:v', 'libvpx-vp9', '-crf', '24', '-b:v', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '5'],
+        ...[
+          '-c:v',
+          'libvpx-vp9',
+          '-crf',
+          '24',
+          '-b:v',
+          '0',
+          '-row-mt',
+          '1',
+          '-deadline',
+          'good',
+          '-cpu-used',
+          '5',
+        ],
         ...[...tags, '-y', file],
       ]);
       yield* fs.remove(directory, { recursive: true, force: true });

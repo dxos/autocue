@@ -169,12 +169,16 @@ export const parseAssignments = (
   if (words.length === 1 && only?.startsWith('{')) {
     try {
       const parsed: unknown = JSON.parse(only);
-      return typeof parsed === 'object' && parsed !== null ? { input: { ...parsed } } : { problem: 'not an object' };
+      return typeof parsed === 'object' && parsed !== null
+        ? { input: { ...parsed } }
+        : { problem: 'not an object' };
     } catch (error) {
       return { problem: `not valid JSON: ${error instanceof Error ? error.message : error}` };
     }
   }
-  const fields: Record<string, Schema.Constraint> = isOpName(name) ? Inputs[name].fields : Controls[name].fields;
+  const fields: Record<string, Schema.Constraint> = isOpName(name)
+    ? Inputs[name].fields
+    : Controls[name].fields;
   const input: Record<string, unknown> = {};
   for (const word of words) {
     const at = word.indexOf('=');

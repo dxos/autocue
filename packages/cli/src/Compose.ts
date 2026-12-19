@@ -43,7 +43,11 @@ const draw = (directory: string, pictures: ReadonlyArray<Picture>) =>
 /** When each band shows, in seconds. Each gives way to the next, and an empty one clears the band. */
 export const bandSpans = (bands: ReadonlyArray<Band>, seconds: number) =>
   bands
-    .map((band, index) => ({ band, start: band.ms / 1000, end: (bands[index + 1]?.ms ?? seconds * 1000) / 1000 }))
+    .map((band, index) => ({
+      band,
+      start: band.ms / 1000,
+      end: (bands[index + 1]?.ms ?? seconds * 1000) / 1000,
+    }))
     .filter(({ band, start, end }) => band.text !== '' && end > start);
 
 export const compose = Effect.fn('compose')(function* (options: {
@@ -138,7 +142,20 @@ export const compose = Effect.fn('compose')(function* (options: {
       ...panes.flatMap(({ file }) => ['-i', file]),
       ...images.flatMap((file) => ['-i', file]),
       ...['-filter_complex', graph.join(';'), '-map', '[out]', '-t', seconds.toFixed(3)],
-      ...['-c:v', 'libvpx-vp9', '-crf', '24', '-b:v', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '5'],
+      ...[
+        '-c:v',
+        'libvpx-vp9',
+        '-crf',
+        '24',
+        '-b:v',
+        '0',
+        '-row-mt',
+        '1',
+        '-deadline',
+        'good',
+        '-cpu-used',
+        '5',
+      ],
       ...['-y', out],
     ]);
     return { seconds, width: fullWidth, height: header + height + footer };

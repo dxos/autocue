@@ -1,0 +1,52 @@
+---
+title: Autocue
+description: Record demos of any web app from a script.
+template: splash
+hero:
+  tagline: Write the steps of a demo once. Autocue records them in a real browser, cuts the pauses, and gives you a video with captions and chapters.
+  actions:
+    - text: Record your first demo
+      link: ./start/first-demo/
+      icon: right-arrow
+    - text: See a finished page
+      link: ./demo/index.html
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<video
+  class="demo-video"
+  controls
+  playsinline
+  preload="metadata"
+  poster="./demo/plan-your-day/poster.jpg"
+  src="./demo/plan-your-day/demo.mp4"
+>
+  <track kind="captions" label="English" srclang="en" src="./demo/plan-your-day/captions.vtt" />
+</video>
+
+Autocue recorded this from [a short script](./demo/plan-your-day/plan.flow.ts). Nobody touched the mouse.
+
+## What you get
+
+<CardGrid>
+  <Card title="Any web app" icon="laptop">
+    If it opens in a browser, Autocue can record it. Your app needs no plugin and no changes.
+  </Card>
+  <Card title="Scripts you can rerun" icon="document">
+    A flow is a plain object in JavaScript or TypeScript. Record it again when the app changes.
+  </Card>
+  <Card title="No dead air" icon="forward-slash">
+    Autocue keeps what moves and shortens what does not. Captions stay up long enough to read.
+  </Card>
+  <Card title="A voice-over" icon="comment">
+    Each step is spoken aloud, and the video waits for it.
+  </Card>
+  <Card title="Several people at once" icon="seti:users">
+    Give each person a browser, and record them side by side.
+  </Card>
+  <Card title="A page to share" icon="rocket">
+    The video, its chapters, the script and the spec, in one folder of static files.
+  </Card>
+</CardGrid>

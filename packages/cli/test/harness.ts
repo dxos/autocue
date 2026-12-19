@@ -42,7 +42,10 @@ export const makeWorkspace = async (config: Record<string, unknown> = {}) => {
       execFile(
         process.execPath,
         [BIN, '--config', file, '--out', out, ...args],
-        { cwd: directory, env: { ...process.env, AUTOCUE_S3_ACCESS_KEY_ID: 'id', AUTOCUE_S3_SECRET_ACCESS_KEY: 'secret' } },
+        {
+          cwd: directory,
+          env: { ...process.env, AUTOCUE_S3_ACCESS_KEY_ID: 'id', AUTOCUE_S3_SECRET_ACCESS_KEY: 'secret' },
+        },
         (error, stdout, stderr) =>
           resolve({ code: typeof error?.code === 'number' ? error.code : error ? 1 : 0, stdout, stderr }),
       ),
@@ -77,6 +80,7 @@ export const pixelOf = async (video: string, seconds: number, x: number, y: numb
         ...['-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
       ],
       { encoding: 'buffer' },
-      (error, stdout) => (error ? reject(error) : resolve([stdout[0] ?? -1, stdout[1] ?? -1, stdout[2] ?? -1])),
+      (error, stdout) =>
+        error ? reject(error) : resolve([stdout[0] ?? -1, stdout[1] ?? -1, stdout[2] ?? -1]),
     ),
   );

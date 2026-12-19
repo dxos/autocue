@@ -13,7 +13,11 @@ const Copy = ({ text }: { text: string }) => {
     return () => clearTimeout(timer);
   }, [copied]);
   return (
-    <button type="button" class="copy" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}>
+    <button
+      type="button"
+      class="copy"
+      onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
+    >
       {copied ? 'Copied' : 'Copy'}
     </button>
   );
@@ -35,7 +39,15 @@ const Chapters = ({ demo, chapter, seek }: ViewProps) => (
 );
 
 /** A path that links to the file where the host is known. */
-const Path = ({ path, url, children }: { path: string; url: string | undefined; children?: ComponentChildren }) => (
+const Path = ({
+  path,
+  url,
+  children,
+}: {
+  path: string;
+  url: string | undefined;
+  children?: ComponentChildren;
+}) => (
   <p class="path">
     {url ? <a href={url}>{path}</a> : <code>{path}</code>}
     {children}
@@ -83,7 +95,10 @@ const Recording = ({ demo }: ViewProps) => {
   const { recording } = demo;
   const { app, services, details, repository, branch, commit } = recording;
   const rows: ReadonlyArray<readonly [string, string | undefined]> = [
-    ['Recorded', new Date(recording.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })],
+    [
+      'Recorded',
+      new Date(recording.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    ],
     ['App', [app?.name, app?.version].filter(Boolean).join(' ') || undefined],
     ['Environment', app?.environment],
     ['Address', recording.url],
@@ -131,7 +146,15 @@ const Prompt = ({ demo }: ViewProps) =>
     </>
   ) : null;
 
-const Demo = ({ demo, archive, startAt }: { demo: BundledDemo; archive: string | undefined; startAt: number }) => {
+const Demo = ({
+  demo,
+  archive,
+  startAt,
+}: {
+  demo: BundledDemo;
+  archive: string | undefined;
+  startAt: number;
+}) => {
   const [time, setTime] = useState(startAt);
   const seekRef = useRef<Seek | undefined>(undefined);
   const seek = useCallback<Seek>((to) => seekRef.current?.(to), []);
@@ -150,7 +173,8 @@ const Demo = ({ demo, archive, startAt }: { demo: BundledDemo; archive: string |
 
   const onTabKey = (event: KeyboardEvent) => {
     const move = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    const next = tabs[(tabs.findIndex(({ name }) => name === active?.name) + move + tabs.length) % tabs.length];
+    const next =
+      tabs[(tabs.findIndex(({ name }) => name === active?.name) + move + tabs.length) % tabs.length];
     if (move && next) {
       event.stopPropagation();
       event.preventDefault();

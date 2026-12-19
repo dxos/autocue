@@ -44,7 +44,9 @@ export const systemLayer = Layer.effect(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.mapError(() => fail(`could not run ${command}. Install it, or use \`--provider heygen\`.`)),
         Effect.flatMap(({ stdout, stderr, code }) =>
-          code === 0 ? Effect.succeed(stdout.toString('utf8')) : Effect.fail(fail(`${command} failed: ${stderr.trim()}`)),
+          code === 0
+            ? Effect.succeed(stdout.toString('utf8'))
+            : Effect.fail(fail(`${command} failed: ${stderr.trim()}`)),
         ),
       );
     return Speech.of({
@@ -110,16 +112,22 @@ export const heygenLayer = Layer.effect(
     );
 
     const page = (filter: string, token?: string) =>
-      api.get('/v3/voices', { urlParams: { ...Object.fromEntries(new URLSearchParams(filter)), ...(token ? { token } : {}) } }).pipe(
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(HeygenVoices)),
-        Effect.mapError(failedTo('list the HeyGen voices')),
-      );
+      api
+        .get('/v3/voices', {
+          urlParams: { ...Object.fromEntries(new URLSearchParams(filter)), ...(token ? { token } : {}) },
+        })
+        .pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(HeygenVoices)),
+          Effect.mapError(failedTo('list the HeyGen voices')),
+        );
     const list = Effect.fnUntraced(function* (filter: string) {
       const voices: Array<Voice> = [];
       let token: string | undefined;
       do {
         const { data, has_more, next_token } = yield* page(filter, token);
-        voices.push(...data.map(({ voice_id, name, language }) => ({ id: voice_id, name, language: language ?? '' })));
+        voices.push(
+          ...data.map(({ voice_id, name, language }) => ({ id: voice_id, name, language: language ?? '' })),
+        );
         token = has_more ? (next_token ?? undefined) : undefined;
       } while (token);
       return voices;
@@ -134,7 +142,9 @@ export const heygenLayer = Layer.effect(
       speak: Effect.fnUntraced(function* ({ text, stem, voice, speed }) {
         const found = findVoice(yield* voices, voice);
         if (!found) {
-          return yield* fail(voice ? `HeyGen has no voice called ${voice}` : 'name a HeyGen voice with --voice');
+          return yield* fail(
+            voice ? `HeyGen has no voice called ${voice}` : 'name a HeyGen voice with --voice',
+          );
         }
         const { data } = yield* HttpClientRequest.post('/v3/voices/speech').pipe(
           HttpClientRequest.bodyJsonUnsafe({ text, voice_id: found.id, speed }),

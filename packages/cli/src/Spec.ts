@@ -39,11 +39,17 @@ const gherkinSections = (lines: ReadonlyArray<string>): ReadonlyArray<Section> =
     const match = SCENARIO.exec(line);
     return match ? [{ name: match[1] ?? '', start }] : [];
   });
-  return headers.map(({ name, start }, index) => ({ name, start, end: headers[index + 1]?.start ?? lines.length }));
+  return headers.map(({ name, start }, index) => ({
+    name,
+    start,
+    end: headers[index + 1]?.start ?? lines.length,
+  }));
 };
 
 const stepStarts = (lines: ReadonlyArray<string>, gherkin: boolean) => {
-  const pattern = gherkin ? /^\s*(?:Given|When|Then|And|But|\*)\s+(.+)$/ : /^(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?(.+)$/i;
+  const pattern = gherkin
+    ? /^\s*(?:Given|When|Then|And|But|\*)\s+(.+)$/
+    : /^(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?(.+)$/i;
   return lines.flatMap((line, start) => {
     const match = pattern.exec(line);
     return match?.[1] ? [{ name: match[1].trim(), start }] : [];
@@ -56,7 +62,9 @@ const matchChapters = (names: ReadonlyArray<string>, chapters: ReadonlyArray<str
   return names.map((name) => {
     const step = words(name);
     const free = (test: (chapter: string) => boolean) =>
-      chapters.findIndex((chapter, index) => !used.has(index) && words(chapter) !== '' && test(words(chapter)));
+      chapters.findIndex(
+        (chapter, index) => !used.has(index) && words(chapter) !== '' && test(words(chapter)),
+      );
     const same = free((chapter) => chapter === step);
     const found = same >= 0 ? same : free((chapter) => step.includes(chapter) || chapter.includes(step));
     if (found < 0) {
@@ -78,7 +86,8 @@ export const parseSpec = (
   const gherkin = file.endsWith('.feature');
   const markdown = /\.(md|mdx|markdown)$/.test(file);
   const sections = gherkin ? gherkinSections(all) : markdown ? markdownSections(all) : [];
-  const wanted = section === undefined ? undefined : sections.find(({ name }) => words(name) === words(section));
+  const wanted =
+    section === undefined ? undefined : sections.find(({ name }) => words(name) === words(section));
   if (section !== undefined && !wanted) {
     return undefined;
   }

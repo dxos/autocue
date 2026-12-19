@@ -2,7 +2,16 @@ import { Effect, FileSystem, Path, Schema } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
 import { Ffmpeg } from './Ffmpeg.ts';
-import { fitPlan, framesDiffer, makeMotion, makePlan, type Plan, type PlanInput, type Range, runsOf } from './Plan.ts';
+import {
+  fitPlan,
+  framesDiffer,
+  makeMotion,
+  makePlan,
+  type Plan,
+  type PlanInput,
+  type Range,
+  runsOf,
+} from './Plan.ts';
 import { Speech } from './Speech.ts';
 import { chaptersOf, type Entry, readTimeline, type Timeline, writeJson } from './Timeline.ts';
 import { type Cue, toVtt } from './Vtt.ts';
@@ -49,7 +58,7 @@ const findMotion = Effect.fn('findMotion')(function* (file: string, width: numbe
       ...['-f', 'rawvideo', '-'],
     ],
     (chunk) => {
-      for (let offset = 0; offset < chunk.length; ) {
+      for (let offset = 0; offset < chunk.length;) {
         const part = chunk.subarray(offset, offset + size - filled);
         frame.set(part, filled);
         filled += part.length;
@@ -112,7 +121,10 @@ export const planFilter = (plan: Plan): string => {
     .map(([first, last]) => (first === last ? `eq(n,${first})` : `between(n,${first},${last})`))
     .join('+');
   // Nothing follows the last frame to push back, so a hold on it is padded.
-  const tail = plan.holds.reduce((sum, { frame, frames }) => (frame >= plan.kept.length - 1 ? sum + frames : sum), 0);
+  const tail = plan.holds.reduce(
+    (sum, { frame, frames }) => (frame >= plan.kept.length - 1 ? sum + frames : sum),
+    0,
+  );
   const held = plan.holds.map(({ frame, frames }) => `+gt(N,${frame})*${frames}`).join('');
   return `fps=${plan.fps},select='${keep}',setpts='(N${held})/${plan.fps}/TB',fps=${plan.fps},tpad=stop_mode=clone:stop=${tail + 1}`;
 };
@@ -128,7 +140,11 @@ export type TrimOptions = {
   voice?: { name?: string | undefined; speed: number } | undefined;
 };
 
-const planInput = (timeline: Timeline, moving: ReadonlyArray<boolean>, maxStatic: number | undefined): PlanInput => ({
+const planInput = (
+  timeline: Timeline,
+  moving: ReadonlyArray<boolean>,
+  maxStatic: number | undefined,
+): PlanInput => ({
   fps: FPS,
   moving,
   entries: timeline.entries,
@@ -140,7 +156,9 @@ const choosePlan = (input: PlanInput, duration: Range | undefined) =>
   duration ? fitPlan(input, duration) : makePlan(input);
 
 /** Says what trimming would do, without doing it. */
-export const reportTrim = Effect.fn('reportTrim')(function* (options: Pick<TrimOptions, 'directory' | 'maxStatic' | 'duration'>) {
+export const reportTrim = Effect.fn('reportTrim')(function* (
+  options: Pick<TrimOptions, 'directory' | 'maxStatic' | 'duration'>,
+) {
   const path = yield* Path.Path;
   const ffmpeg = yield* Ffmpeg;
   const timeline = yield* readTimeline(options.directory);
@@ -176,7 +194,9 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     const marks = chaptersOf(timeline.entries);
     const clips = yield* voice
       ? Effect.forEach(
-          marks.map((entry, chapter) => ({ chapter, text: entry.narration ?? '' })).filter(({ text }) => text !== ''),
+          marks
+            .map((entry, chapter) => ({ chapter, text: entry.narration ?? '' }))
+            .filter(({ text }) => text !== ''),
           Effect.fnUntraced(function* ({ chapter, text }) {
             const speech = yield* Speech;
             const stem = path.join(work, `line-${chapter}`);
@@ -197,7 +217,8 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     const chapters = placeChapters(timeline.entries, plan);
     const lines = clips.map(({ chapter, ...clip }) => ({ ...clip, ms: plan.at(marks[chapter]?.ms ?? 0) }));
 
-    const size = options.width && options.width < width ? `,scale=${2 * Math.round(options.width / 2)}:-2` : '';
+    const size =
+      options.width && options.width < width ? `,scale=${2 * Math.round(options.width / 2)}:-2` : '';
     const audio =
       lines.length > 0
         ? `;${lines.map(({ ms }, index) => `[${index + 2}:a]aresample=48000,adelay=${ms}:all=1[a${index}]`).join(';')};${lines.map((_, index) => `[a${index}]`).join('')}amix=inputs=${lines.length}:normalize=0,apad[audio]`
@@ -216,7 +237,20 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
           ...['-map_metadata', '1', '-map_chapters', '1', '-t', plan.seconds.toFixed(3)],
           ...(format === 'mp4'
             ? ['-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-movflags', '+faststart', '-c:a', 'aac']
-            : ['-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-row-mt', '1', '-cpu-used', '4', '-c:a', 'libopus']),
+            : [
+                '-c:v',
+                'libvpx-vp9',
+                '-crf',
+                '30',
+                '-b:v',
+                '0',
+                '-row-mt',
+                '1',
+                '-cpu-used',
+                '4',
+                '-c:a',
+                'libopus',
+              ]),
           ...['-b:a', '128k', '-y', file],
         ])
         .pipe(Effect.as({ format, file }));
@@ -232,7 +266,20 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     const poster = path.join(directory, 'poster.jpg');
     const firstCaption = timeline.entries.find(({ kind }) => kind === 'caption')?.ms ?? 0;
     const posterAt = Math.min(plan.at(firstCaption) / 1000 + 1, plan.seconds / 2);
-    yield* ffmpeg.run(['-ss', posterAt.toFixed(3), '-i', main.file, '-frames:v', '1', '-q:v', '3', '-update', '1', '-y', poster]);
+    yield* ffmpeg.run([
+      '-ss',
+      posterAt.toFixed(3),
+      '-i',
+      main.file,
+      '-frames:v',
+      '1',
+      '-q:v',
+      '3',
+      '-update',
+      '1',
+      '-y',
+      poster,
+    ]);
 
     const cues = placeCues(timeline.entries, plan, lines);
     const captions = path.join(directory, 'captions.vtt');
@@ -256,5 +303,8 @@ export const trim = Effect.fn('trim')(function* (options: TrimOptions) {
     function relative({ format, file }: { format: Format; file: string }) {
       return { format, file: path.basename(file) };
     }
-  }).pipe(Effect.scoped, Effect.catchTag('PlatformError', (error) => Effect.fail(failedTo('trim the recording')(error))));
+  }).pipe(
+    Effect.scoped,
+    Effect.catchTag('PlatformError', (error) => Effect.fail(failedTo('trim the recording')(error))),
+  );
 });

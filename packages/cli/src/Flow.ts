@@ -92,7 +92,9 @@ export const flowProblem = (flow: Flow): string | undefined => {
     return `\`boot\` names ${stranger}, who is not in \`peers\``;
   }
   const firstOnCamera = flow.steps.findIndex((step) => !step.setup);
-  const late = flow.steps.findIndex((step, index) => step.setup && firstOnCamera !== -1 && index > firstOnCamera);
+  const late = flow.steps.findIndex(
+    (step, index) => step.setup && firstOnCamera !== -1 && index > firstOnCamera,
+  );
   return late === -1 ? undefined : `setup step ${late + 1} comes after a step that is on camera`;
 };
 

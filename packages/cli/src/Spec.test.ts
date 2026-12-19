@@ -57,14 +57,15 @@ describe('Spec', () => {
 
   test('a chapter shows one step, even when two say the same', () => {
     const spec = parseSpec('SPEC.md', markdown, undefined, ['Add a task']);
-    assert.deepStrictEqual(
-      spec?.steps.filter(({ chapter }) => chapter === 0).length,
-      1,
-    );
+    assert.deepStrictEqual(spec?.steps.filter(({ chapter }) => chapter === 0).length, 1);
   });
 
   test('a missing section is missing, and any other file is shown whole', () => {
     assert.isUndefined(parseSpec('SPEC.md', markdown, 'Nowhere', []));
-    assert.deepStrictEqual(parseSpec('notes.txt', 'a\nb\n', undefined, []), { line: 1, lines: ['a', 'b'], steps: [] });
+    assert.deepStrictEqual(parseSpec('notes.txt', 'a\nb\n', undefined, []), {
+      line: 1,
+      lines: ['a', 'b'],
+      steps: [],
+    });
   });
 });

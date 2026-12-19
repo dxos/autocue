@@ -56,11 +56,15 @@ export const fileAt = (checkout: Pick<Checkout, 'root' | 'commit'>, file: string
 
 /** Whether a commit has been pushed, so that someone else can check it out. */
 export const isPushed = (checkout: Checkout) =>
-  Effect.map(git(checkout.root, 'branch', '--remotes', '--contains', checkout.commit), (branches) => Boolean(branches));
+  Effect.map(git(checkout.root, 'branch', '--remotes', '--contains', checkout.commit), (branches) =>
+    Boolean(branches),
+  );
 
 /** Where a hosting site shows a file at a commit. Undefined for a host whose addresses are not known. */
 export const sourceUrl = (repository: string | undefined, commit: string | undefined, file: string) => {
   const host = repository && URL.parse(repository)?.hostname;
   const blob = host === 'github.com' ? 'blob' : host === 'gitlab.com' ? '-/blob' : undefined;
-  return blob && commit ? `${repository}/${blob}/${commit}/${file.split('/').map(encodeURIComponent).join('/')}` : undefined;
+  return blob && commit
+    ? `${repository}/${blob}/${commit}/${file.split('/').map(encodeURIComponent).join('/')}`
+    : undefined;
 };

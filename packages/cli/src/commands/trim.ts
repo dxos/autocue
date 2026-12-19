@@ -22,8 +22,14 @@ export const trimFlags = {
     Flag.withDescription('Longest a still screen may last, in seconds. 1.5 by default'),
     Flag.optional,
   ),
-  width: Flag.Int('width').pipe(Flag.withDescription('Scale the video down to this many pixels across'), Flag.optional),
-  webm: Flag.Boolean('webm').pipe(Flag.withDescription('Write a WebM beside the MP4'), Flag.withDefault(false)),
+  width: Flag.Int('width').pipe(
+    Flag.withDescription('Scale the video down to this many pixels across'),
+    Flag.optional,
+  ),
+  webm: Flag.Boolean('webm').pipe(
+    Flag.withDescription('Write a WebM beside the MP4'),
+    Flag.withDefault(false),
+  ),
   voiceOver: Flag.Boolean('voice-over').pipe(
     Flag.withDescription("Speak each step's narration, making room for it"),
     Flag.withDefault(false),
@@ -102,7 +108,9 @@ export const trim = Command.make(
       found,
       [
         `${seconds(found.before)} recorded, ${seconds(found.moving)} of it moving, ${seconds(found.after)} after trimming`,
-        ...found.chapters.map(({ title, before, after }) => `  ${seconds(before)} \u2192 ${seconds(after)}  ${title}`),
+        ...found.chapters.map(
+          ({ title, before, after }) => `  ${seconds(before)} \u2192 ${seconds(after)}  ${title}`,
+        ),
       ].join('\n'),
     );
   }),

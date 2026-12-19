@@ -25,10 +25,14 @@ export const send = Effect.fn('send')(function* (out: string, op: string, input:
     client.execute,
     Effect.flatMap((response) => response.json),
     Effect.mapError(() =>
-      fail(`the session in ${out} is not answering. If it has ended, delete ${file} and run \`autocue open\`.`),
+      fail(
+        `the session in ${out} is not answering. If it has ended, delete ${file} and run \`autocue open\`.`,
+      ),
     ),
   );
-  const reply = yield* Schema.decodeUnknownEffect(Reply)(body).pipe(Effect.mapError(failedTo('read the reply')));
+  const reply = yield* Schema.decodeUnknownEffect(Reply)(body).pipe(
+    Effect.mapError(failedTo('read the reply')),
+  );
   return reply.ok ? reply.result : yield* fail(reply.error);
 });
 
@@ -39,7 +43,9 @@ export const sendFor = <S extends Schema.ConstraintDecoder<unknown>>(
   input: unknown = {},
 ) =>
   send(out, op, input).pipe(
-    Effect.flatMap((result) => Schema.decodeUnknownEffect(schema)(result).pipe(Effect.mapError(failedTo('read the reply')))),
+    Effect.flatMap((result) =>
+      Schema.decodeUnknownEffect(schema)(result).pipe(Effect.mapError(failedTo('read the reply'))),
+    ),
   );
 
 /** Whether a session is open in `out`. Removes the file one leaves behind when it is killed. */
@@ -49,7 +55,10 @@ export const isOpen = Effect.fn('isOpen')(function* (out: string) {
   if (!(yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false)))) {
     return false;
   }
-  const open = yield* send(out, 'status').pipe(Effect.as(true), Effect.orElseSucceed(() => false));
+  const open = yield* send(out, 'status').pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
   if (!open) {
     yield* Effect.ignore(fs.remove(file));
   }

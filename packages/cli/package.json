@@ -4,13 +4,22 @@
   "private": true,
   "description": "Record, trim, narrate and share demos of any web app, driven by an agent or a script.",
   "license": "FSL-1.1-Apache-2.0",
-  "type": "module",
-  "bin": { "autocue": "./dist/bin.js" },
-  "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  "bin": {
+    "autocue": "./dist/bin.js"
   },
-  "files": ["dist", "assets", "src", "!src/**/*.test.ts"],
-  "engines": { "node": ">=22.18" },
+  "files": [
+    "dist",
+    "assets",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
     "build": "node scripts/build-assets.mjs && tsc -p tsconfig.build.json && chmod +x dist/bin.js",
     "typecheck": "tsc -p tsconfig.json",
@@ -27,5 +36,8 @@
     "@effect/vitest": "^4.2.1",
     "esbuild": "^0.28.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

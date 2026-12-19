@@ -94,7 +94,9 @@ export class Ffmpeg extends Context.Service<
         const encoders = stdout.toString('utf8');
         const missing = ['libvpx-vp9', 'libx264'].filter((encoder) => !encoders.includes(encoder));
         if (missing.length > 0) {
-          return yield* fail(`${binary} cannot encode ${missing.join(' or ')}. Install a full build of ffmpeg.`);
+          return yield* fail(
+            `${binary} cannot encode ${missing.join(' or ')}. Install a full build of ffmpeg.`,
+          );
         }
         const version = (yield* spawn(['-version'])).stdout.toString('utf8').split(' ')[2] ?? 'unknown';
         return { version };

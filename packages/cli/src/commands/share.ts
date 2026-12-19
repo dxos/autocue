@@ -1,8 +1,9 @@
+import { createServer } from 'node:http';
+
 import { NodeHttpServer } from '@effect/platform-node';
 import { Console, Effect, Layer, Option, Path } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import { HttpRouter, HttpServer, HttpStaticServer } from 'effect/http';
-import { createServer } from 'node:http';
 
 import { fail, failedTo } from '../AutocueError.ts';
 import { compose as composeVideos } from '../Compose.ts';
@@ -19,18 +20,29 @@ const bundle = Argument.Directory('bundle', { mustExist: true }).pipe(
 const bundlePath = Effect.fnUntraced(function* (given: Option.Option<string>) {
   const path = yield* Path.Path;
   const { out } = yield* settings;
-  return Option.match(given, { onNone: () => path.join(out, 'bundle'), onSome: (value) => path.resolve(value) });
+  return Option.match(given, {
+    onNone: () => path.join(out, 'bundle'),
+    onSome: (value) => path.resolve(value),
+  });
 });
 
 export const pack = Command.make(
   'pack',
   {
     takes: Argument.Directory('take', { mustExist: true }).pipe(
-      Argument.withDescription('Directories of trimmed takes, for a page with several demos. --out by default'),
+      Argument.withDescription(
+        'Directories of trimmed takes, for a page with several demos. --out by default',
+      ),
       Argument.variadic(),
     ),
-    to: Flag.String('to').pipe(Flag.withDescription('Where to write it. `bundle` inside --out by default'), Flag.optional),
-    title: Flag.String('title').pipe(Flag.withDescription("The page's title. The demo's by default"), Flag.optional),
+    to: Flag.String('to').pipe(
+      Flag.withDescription('Where to write it. `bundle` inside --out by default'),
+      Flag.optional,
+    ),
+    title: Flag.String('title').pipe(
+      Flag.withDescription("The page's title. The demo's by default"),
+      Flag.optional,
+    ),
     allowDirty: Flag.Boolean('allow-dirty').pipe(
       Flag.withDescription('Pack a flow that is not committed as it was recorded'),
       Flag.withDefault(false),
@@ -43,9 +55,16 @@ export const pack = Command.make(
   Effect.fnUntraced(function* ({ takes, to, title, allowDirty, archive }) {
     const path = yield* Path.Path;
     const { out } = yield* settings;
-    const { out: bundle, files, warnings } = yield* packTakes({
+    const {
+      out: bundle,
+      files,
+      warnings,
+    } = yield* packTakes({
       takes: takes.length > 0 ? takes.map((take) => path.resolve(take)) : [out],
-      out: Option.match(to, { onNone: () => path.join(out, 'bundle'), onSome: (value) => path.resolve(value) }),
+      out: Option.match(to, {
+        onNone: () => path.join(out, 'bundle'),
+        onSome: (value) => path.resolve(value),
+      }),
       title: Option.getOrUndefined(title),
       allowDirty,
       archive,
@@ -60,7 +79,10 @@ export const pack = Command.make(
   Command.withDescription('Make a page that plays the demo, to open, host or send'),
   Command.withExamples([
     { command: 'autocue pack', description: 'Write .autocue/bundle' },
-    { command: 'autocue pack takes/plan takes/share --to site --title Demos', description: 'Put two demos on one page' },
+    {
+      command: 'autocue pack takes/plan takes/share --to site --title Demos',
+      description: 'Put two demos on one page',
+    },
   ]),
 );
 
@@ -77,7 +99,10 @@ export const preview = Command.make(
       Effect.mapError(() => fail(`${root} is not a bundle. Run \`autocue pack\` first.`)),
     );
     yield* Console.log(`http://127.0.0.1:${port} (Ctrl-C to stop)`);
-    return yield* HttpRouter.serve(HttpStaticServer.layer({ root }), { disableListenLog: true, disableLogger: true }).pipe(
+    return yield* HttpRouter.serve(HttpStaticServer.layer({ root }), {
+      disableListenLog: true,
+      disableLogger: true,
+    }).pipe(
       Layer.provide(NodeHttpServer.layer(() => createServer(), { host: '127.0.0.1', port })),
       Layer.launch,
       Effect.mapError(failedTo(`serve on port ${port}`)),
@@ -89,7 +114,10 @@ export const upload = Command.make(
   'upload',
   {
     bundle,
-    name: Flag.String('name').pipe(Flag.withDescription("Folder to upload into. The bundle's title by default"), Flag.optional),
+    name: Flag.String('name').pipe(
+      Flag.withDescription("Folder to upload into. The bundle's title by default"),
+      Flag.optional,
+    ),
     replace: Flag.Boolean('replace').pipe(
       Flag.withDescription('Overwrite what is already at that address'),
       Flag.withDefault(false),
@@ -136,11 +164,17 @@ export const compose = Command.make(
       out: file,
       fps: 25,
     });
-    yield* print({ file, ...result }, `${seconds(result.seconds)} at ${result.width}x${result.height}: ${file}`);
+    yield* print(
+      { file, ...result },
+      `${seconds(result.seconds)} at ${result.width}x${result.height}: ${file}`,
+    );
   }),
 ).pipe(
   Command.withDescription('Put videos side by side, for a before and after'),
   Command.withExamples([
-    { command: 'autocue compose before.webm after.webm --to both.webm --labels Before,After', description: 'Compare two' },
+    {
+      command: 'autocue compose before.webm after.webm --to both.webm --labels Before,After',
+      description: 'Compare two',
+    },
   ]),
 );

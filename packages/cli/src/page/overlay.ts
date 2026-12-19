@@ -38,7 +38,8 @@ const svg = (className: string, viewBox: string, shape: string, attributes: Reco
   return root;
 };
 
-const hoop = () => svg('hoop', '0 0 100 100', 'circle', { class: 'arc', cx: '50', cy: '50', r: '48', pathLength: '100' });
+const hoop = () =>
+  svg('hoop', '0 0 100 100', 'circle', { class: 'arc', cx: '50', cy: '50', r: '48', pathLength: '100' });
 
 const write = (box: HTMLElement, text: Text) => {
   box.replaceChildren(element('title', text.title));
@@ -47,7 +48,8 @@ const write = (box: HTMLElement, text: Text) => {
   }
 };
 
-const same = (left?: Text, right?: Text) => left?.title === right?.title && left?.subtitle === right?.subtitle;
+const same = (left?: Text, right?: Text) =>
+  left?.title === right?.title && left?.subtitle === right?.subtitle;
 
 const install = (options: OverlayOptions): Overlay => {
   const host = document.createElement('autocue-overlay');
@@ -246,7 +248,10 @@ const install = (options: OverlayOptions): Overlay => {
       const curtain = element('curtain');
       const button = element('ring', undefined, 'button');
       button.setAttribute('aria-label', 'Start recording');
-      button.append(hoop(), svg('triangle', '0 0 24 24', 'path', { d: 'M5 3.5v17l15-8.5z', fill: 'currentColor' }));
+      button.append(
+        hoop(),
+        svg('triangle', '0 0 24 24', 'path', { d: 'M5 3.5v17l15-8.5z', fill: 'currentColor' }),
+      );
       curtain.append(button);
       layer.append(curtain);
       // Hidden from assistive technology otherwise, but this button is for a person.

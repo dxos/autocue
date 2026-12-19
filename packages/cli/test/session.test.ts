@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
 import { afterEach, assert, beforeEach, describe, test } from 'vitest';
 
 import { makeWorkspace, type Workspace } from './harness.ts';
@@ -56,7 +57,9 @@ describe('session', () => {
     await ok('stop');
     const { entries } = JSON.parse(readFileSync(join(out, 'timeline.json'), 'utf8'));
     assert.deepStrictEqual(
-      entries.filter(({ kind }: { kind: string }) => kind === 'chapter').map(({ text }: { text: string }) => text),
+      entries
+        .filter(({ kind }: { kind: string }) => kind === 'chapter')
+        .map(({ text }: { text: string }) => text),
       ['Add', 'Last'],
     );
   });

@@ -6,3 +6,5 @@ packages/cli/assets/
 *.tsbuildinfo
 .DS_Store
 .env
+*.tgz
+docs/src/content/docs/reference/commands.md

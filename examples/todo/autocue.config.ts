@@ -6,5 +6,10 @@ export default defineConfig({
   ready: 'form',
   app: { name: 'Todo', environment: 'local' },
   services: { storage: 'localStorage' },
-  inspect: async ({ page }) => ({ 'open tasks': await page.locator('#count').textContent({ timeout: 500 }).catch(() => null) }),
+  inspect: async ({ page }) => ({
+    'open tasks': await page
+      .locator('#count')
+      .textContent({ timeout: 500 })
+      .catch(() => null),
+  }),
 });

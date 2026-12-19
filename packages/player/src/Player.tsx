@@ -98,7 +98,13 @@ export const Player = ({ demo, startAt, onTime, seekRef }: PlayerProps) => {
       const { target } = event;
       const typing = target instanceof HTMLElement && target.closest('input, select, textarea, dialog');
       const onButton = target instanceof HTMLElement && target.closest('button, a, summary');
-      if (typing || event.metaKey || event.ctrlKey || event.altKey || (onButton && [' ', 'Enter'].includes(event.key))) {
+      if (
+        typing ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (onButton && [' ', 'Enter'].includes(event.key))
+      ) {
         return;
       }
       const now = video.current?.currentTime ?? 0;
@@ -176,13 +182,21 @@ export const Player = ({ demo, startAt, onTime, seekRef }: PlayerProps) => {
           />
         </div>
         <div class="buttons">
-          <button type="button" title="Previous chapter" onClick={() => seek(previousChapter(chapters, time))}>
+          <button
+            type="button"
+            title="Previous chapter"
+            onClick={() => seek(previousChapter(chapters, time))}
+          >
             <Icon name="previous" />
           </button>
           <button type="button" title={playing ? 'Pause' : 'Play'} onClick={toggle}>
             <Icon name={playing ? 'pause' : 'play'} />
           </button>
-          <button type="button" title="Next chapter" onClick={() => seek(nextChapter(chapters, time) ?? time)}>
+          <button
+            type="button"
+            title="Next chapter"
+            onClick={() => seek(nextChapter(chapters, time) ?? time)}
+          >
             <Icon name="next" />
           </button>
           <span class="clock">
@@ -206,7 +220,12 @@ export const Player = ({ demo, startAt, onTime, seekRef }: PlayerProps) => {
             </button>
           )}
           {demo.captions && (
-            <button type="button" title="Captions" aria-pressed={captions} onClick={() => setCaptions(!captions)}>
+            <button
+              type="button"
+              title="Captions"
+              aria-pressed={captions}
+              onClick={() => setCaptions(!captions)}
+            >
               <Icon name="captions" />
             </button>
           )}

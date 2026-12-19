@@ -77,6 +77,9 @@ describe('Plan', () => {
   test('a length is a limit or a range', () => {
     assert.deepStrictEqual(parseRange('45-60'), { min: 45, max: 60 });
     assert.deepStrictEqual(parseRange('30'), { min: 0, max: 30 });
-    assert.deepStrictEqual([parseRange('60-45'), parseRange('0'), parseRange('long')], [undefined, undefined, undefined]);
+    assert.deepStrictEqual(
+      [parseRange('60-45'), parseRange('0'), parseRange('long')],
+      [undefined, undefined, undefined],
+    );
   });
 });

@@ -8,7 +8,9 @@ import { AutocueError, fail, failedTo } from '../AutocueError.ts';
 import { Ffmpeg } from '../Ffmpeg.ts';
 import { print, settings } from './shared.ts';
 
-const configTemplate = (url: string) => `// Every field: run \`autocue open --help\`, or see the configuration page in the docs.
+const configTemplate = (
+  url: string,
+) => `// Every field: run \`autocue open --help\`, or see the configuration page in the docs.
 export default {
   url: ${JSON.stringify(url)},
   // serve: { command: 'npm run dev' },
@@ -44,7 +46,9 @@ export const init = Command.make(
       Argument.withDefault('http://localhost:3000'),
     ),
     skill: Flag.String('skill').pipe(
-      Flag.withDescription('Also write instructions for coding agents, into this skills directory, such as .claude/skills'),
+      Flag.withDescription(
+        'Also write instructions for coding agents, into this skills directory, such as .claude/skills',
+      ),
       Flag.optional,
     ),
   },
@@ -54,7 +58,9 @@ export const init = Command.make(
     const files = [
       { name: 'autocue.config.mjs', text: configTemplate(url) },
       { name: 'demo.flow.mjs', text: FLOW_TEMPLATE },
-      ...(Option.isSome(skills) ? [{ name: path.join(skills.value, 'autocue', 'SKILL.md'), text: yield* skill }] : []),
+      ...(Option.isSome(skills)
+        ? [{ name: path.join(skills.value, 'autocue', 'SKILL.md'), text: yield* skill }]
+        : []),
     ];
     const written = yield* Effect.filter(files, ({ name, text }) =>
       Effect.gen(function* () {
@@ -70,7 +76,9 @@ export const init = Command.make(
     yield* print(
       { written: names },
       [
-        ...files.map(({ name }) => (names.includes(name) ? `wrote ${name}` : `kept ${name}, which was already there`)),
+        ...files.map(({ name }) =>
+          names.includes(name) ? `wrote ${name}` : `kept ${name}, which was already there`,
+        ),
         '',
         'next: autocue doctor, then autocue record demo.flow.mjs',
         'add .autocue/ to .gitignore, as that is where recordings go',
@@ -93,7 +101,10 @@ export const doctor = Command.make(
     });
     const loaded = yield* Effect.result(settings);
     const config = loaded._tag === 'Success' ? loaded.success.config : {};
-    const configCheck = Effect.map(Effect.fromResult(loaded), ({ configFile }) => configFile ?? 'none, so every setting is the default');
+    const configCheck = Effect.map(
+      Effect.fromResult(loaded),
+      ({ configFile }) => configFile ?? 'none, so every setting is the default',
+    );
     const { url, serve } = config;
     const appCheck =
       url === undefined
@@ -120,7 +131,10 @@ export const doctor = Command.make(
         Effect.catch((error) => Effect.succeed({ name, ok: false, note: error.message })),
       ),
     );
-    yield* print(results, results.map(({ name, ok, note }) => `${ok ? '\u2713' : '\u2717'} ${name}: ${note}`).join('\n'));
+    yield* print(
+      results,
+      results.map(({ name, ok, note }) => `${ok ? '\u2713' : '\u2717'} ${name}: ${note}`).join('\n'),
+    );
     if (results.some(({ ok }) => !ok)) {
       return yield* fail('autocue is not ready to record yet');
     }

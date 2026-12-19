@@ -1,6 +1,7 @@
+import { createHash, createHmac } from 'node:crypto';
+
 import { Config, Effect, FileSystem, Path, Redacted } from 'effect';
 import { HttpClient, HttpClientRequest } from 'effect/http';
-import { createHash, createHmac } from 'node:crypto';
 
 import { AutocueError, fail, failedTo } from './AutocueError.ts';
 import type { Config as AutocueConfig } from './Config.ts';
@@ -15,7 +16,10 @@ const hmac = (key: string | Buffer, data: string) => createHmac('sha256', key).u
 
 /** S3 escapes everything but letters, digits and `-._~`; `encodeURIComponent` leaves five more. */
 const encodeSegment = (segment: string) =>
-  encodeURIComponent(segment).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  encodeURIComponent(segment).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 export const encodeKey = (key: string) => key.split('/').map(encodeSegment).join('/');
 
 export type Credentials = { accessKeyId: string; secretAccessKey: string; sessionToken?: string | undefined };
@@ -51,8 +55,13 @@ export const signRequest = (request: {
     payloadHash,
   ].join('\n');
   const scope = `${date}/${region}/s3/aws4_request`;
-  const key = hmac(hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, date), region), 's3'), 'aws4_request');
-  const signature = hmac(key, ['AWS4-HMAC-SHA256', time, scope, sha256(canonical)].join('\n')).toString('hex');
+  const key = hmac(
+    hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, date), region), 's3'),
+    'aws4_request',
+  );
+  const signature = hmac(key, ['AWS4-HMAC-SHA256', time, scope, sha256(canonical)].join('\n')).toString(
+    'hex',
+  );
   // The HTTP client sets `host` itself.
   const { host: _, ...sent } = headers;
   return {
@@ -89,67 +98,78 @@ const readCredentials = Effect.gen(function* () {
   ),
 );
 
-export const uploadBundle = Effect.fn('uploadBundle')(function* (options: {
-  bundle: string;
-  target: NonNullable<AutocueConfig['upload']>;
-  name?: string | undefined;
-  replace: boolean;
-}) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const http = yield* HttpClient.HttpClient;
-  const { bundle, target } = options;
-  const manifest = yield* readJson(Manifest, path.join(bundle, 'autocue.json')).pipe(
-    Effect.mapError(() => fail(`${bundle} is not a bundle. Run \`autocue pack\` first.`)),
-  );
-  const credentials = yield* readCredentials;
-  const folder = [target.prefix?.replace(/^\/|\/$/g, ''), slug(options.name ?? manifest.title)].filter(Boolean).join('/');
-  const page = `${target.publicUrl.replace(/\/$/, '')}/${encodeKey(folder)}/index.html`;
-
-  const published = http.head(page).pipe(
-    Effect.map(({ status }) => status >= 200 && status < 300),
-    Effect.mapError(failedTo(`reach ${page}`)),
-  );
-  if (!options.replace && (yield* published)) {
-    return yield* fail(`${page} already exists. Pass --replace to overwrite it, or --name for another address.`);
-  }
-
-  const put = Effect.fnUntraced(function* (name: string) {
-    const body = yield* fs.readFile(path.join(bundle, name));
-    const url = new URL(`${target.endpoint.replace(/\/$/, '')}/${encodeKey(`${target.bucket}/${folder}/${name}`)}`);
-    const contentType = CONTENT_TYPES[path.extname(name)] ?? 'text/plain; charset=utf-8';
-    const headers = signRequest({
-      method: 'PUT',
-      url,
-      headers: { 'content-type': contentType, 'cache-control': 'public, max-age=300' },
-      payloadHash: sha256(body),
-      region: target.region ?? 'auto',
-      credentials,
-      now: new Date(),
-    });
-    const response = yield* HttpClientRequest.put(url).pipe(
-      HttpClientRequest.setHeaders(headers),
-      HttpClientRequest.bodyUint8Array(body, contentType),
-      http.execute,
+export const uploadBundle = Effect.fn('uploadBundle')(
+  function* (options: {
+    bundle: string;
+    target: NonNullable<AutocueConfig['upload']>;
+    name?: string | undefined;
+    replace: boolean;
+  }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const http = yield* HttpClient.HttpClient;
+    const { bundle, target } = options;
+    const manifest = yield* readJson(Manifest, path.join(bundle, 'autocue.json')).pipe(
+      Effect.mapError(() => fail(`${bundle} is not a bundle. Run \`autocue pack\` first.`)),
     );
-    if (response.status >= 300) {
-      const reason = /<Code>(.*?)<\/Code>/.exec(yield* response.text)?.[1] ?? `status ${response.status}`;
-      return yield* fail(`the bucket refused ${name}: ${reason}`);
+    const credentials = yield* readCredentials;
+    const folder = [target.prefix?.replace(/^\/|\/$/g, ''), slug(options.name ?? manifest.title)]
+      .filter(Boolean)
+      .join('/');
+    const page = `${target.publicUrl.replace(/\/$/, '')}/${encodeKey(folder)}/index.html`;
+
+    const published = http.head(page).pipe(
+      Effect.map(({ status }) => status >= 200 && status < 300),
+      Effect.mapError(failedTo(`reach ${page}`)),
+    );
+    if (!options.replace && (yield* published)) {
+      return yield* fail(
+        `${page} already exists. Pass --replace to overwrite it, or --name for another address.`,
+      );
     }
-  });
-  const entries = yield* fs.readDirectory(bundle, { recursive: true });
-  const files = yield* Effect.filter(entries, (name) =>
-    Effect.map(fs.stat(path.join(bundle, name)), ({ type }) => type === 'File'),
-  );
-  // The page goes last, so it never points at files that are not there yet.
-  yield* Effect.forEach(
-    files.filter((name) => name !== 'index.html' && !path.basename(name).startsWith('.')),
-    put,
-    { concurrency: 4 },
-  );
-  yield* put('index.html');
-  if (!(yield* published)) {
-    return yield* fail(`uploaded, but ${page} does not answer. Check \`upload.publicUrl\`, and that the bucket is public.`);
-  }
-  return { url: page, files: files.length };
-}, Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('upload the bundle')(error))));
+
+    const put = Effect.fnUntraced(function* (name: string) {
+      const body = yield* fs.readFile(path.join(bundle, name));
+      const url = new URL(
+        `${target.endpoint.replace(/\/$/, '')}/${encodeKey(`${target.bucket}/${folder}/${name}`)}`,
+      );
+      const contentType = CONTENT_TYPES[path.extname(name)] ?? 'text/plain; charset=utf-8';
+      const headers = signRequest({
+        method: 'PUT',
+        url,
+        headers: { 'content-type': contentType, 'cache-control': 'public, max-age=300' },
+        payloadHash: sha256(body),
+        region: target.region ?? 'auto',
+        credentials,
+        now: new Date(),
+      });
+      const response = yield* HttpClientRequest.put(url).pipe(
+        HttpClientRequest.setHeaders(headers),
+        HttpClientRequest.bodyUint8Array(body, contentType),
+        http.execute,
+      );
+      if (response.status >= 300) {
+        const reason = /<Code>(.*?)<\/Code>/.exec(yield* response.text)?.[1] ?? `status ${response.status}`;
+        return yield* fail(`the bucket refused ${name}: ${reason}`);
+      }
+    });
+    const entries = yield* fs.readDirectory(bundle, { recursive: true });
+    const files = yield* Effect.filter(entries, (name) =>
+      Effect.map(fs.stat(path.join(bundle, name)), ({ type }) => type === 'File'),
+    );
+    // The page goes last, so it never points at files that are not there yet.
+    yield* Effect.forEach(
+      files.filter((name) => name !== 'index.html' && !path.basename(name).startsWith('.')),
+      put,
+      { concurrency: 4 },
+    );
+    yield* put('index.html');
+    if (!(yield* published)) {
+      return yield* fail(
+        `uploaded, but ${page} does not answer. Check \`upload.publicUrl\`, and that the bucket is public.`,
+      );
+    }
+    return { url: page, files: files.length };
+  },
+  Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('upload the bundle')(error))),
+);

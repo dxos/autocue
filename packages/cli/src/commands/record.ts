@@ -20,7 +20,10 @@ export const record = Command.make(
     keepBoot,
     profile,
     theme,
-    raw: Flag.Boolean('raw').pipe(Flag.withDescription('Stop after recording, without trimming'), Flag.withDefault(false)),
+    raw: Flag.Boolean('raw').pipe(
+      Flag.withDescription('Stop after recording, without trimming'),
+      Flag.withDefault(false),
+    ),
     ...trimFlags,
   },
   Effect.fnUntraced(function* ({ flow: named, url, headed, keepBoot, profile, theme, raw, ...trimming }) {
@@ -67,6 +70,9 @@ export const record = Command.make(
   Command.withDescription('Record a flow from start to finish, and trim it'),
   Command.withExamples([
     { command: 'autocue record demo.flow.ts', description: 'Write .autocue/demo.mp4' },
-    { command: 'autocue record demo.flow.ts --theme dark --voice-over', description: 'In dark mode, with a voice' },
+    {
+      command: 'autocue record demo.flow.ts --theme dark --voice-over',
+      description: 'In dark mode, with a voice',
+    },
   ]),
 );

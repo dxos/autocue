@@ -8,6 +8,9 @@ import { Ffmpeg } from './Ffmpeg.ts';
 import { VERSION } from './Version.ts';
 
 // Node's own HTTP client rather than `fetch`, which gives up on a reply after five minutes: encoding can take longer.
-const services = Ffmpeg.layer.pipe(Layer.provideMerge(NodeServices.layer), Layer.merge(NodeHttpClient.layerNodeHttp));
+const services = Ffmpeg.layer.pipe(
+  Layer.provideMerge(NodeServices.layer),
+  Layer.merge(NodeHttpClient.layerNodeHttp),
+);
 
 cli.pipe(Command.run({ version: VERSION }), Effect.provide(services), NodeRuntime.runMain);

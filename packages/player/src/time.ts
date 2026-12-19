@@ -11,7 +11,10 @@ export const clock = (seconds: number) => {
 /** The chapter playing at a moment. */
 export const chapterAt = (chapters: Chapters, time: number) =>
   // A seek lands a hair before where it was asked to.
-  Math.max(0, chapters.findLastIndex(({ at }) => at <= time + 0.05));
+  Math.max(
+    0,
+    chapters.findLastIndex(({ at }) => at <= time + 0.05),
+  );
 
 /**
  * Where "previous chapter" goes: back to the start of this one, or to the one before when this one has only just begun.

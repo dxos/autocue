@@ -1,0 +1,60 @@
+---
+title: Share a demo
+description: Make a page from a demo, host it anywhere, or upload it to a bucket.
+---
+
+```bash
+autocue pack
+autocue preview
+```
+
+`pack` makes a folder of static files, called a bundle. Its `index.html` plays the video, with its chapters beside it. Open it from your disk, put it on any static host, or send it as a zip.
+
+## What the page shows
+
+- **Chapters**, to jump to a step.
+- **Spec**, when the flow names one. The line being shown is marked as the video plays.
+- **Recording**: when and where it was made, the commit, the browser, and the facts from your config.
+- **Script**, the source of the flow.
+- **Prompt**, which asks an agent to record the demo again.
+
+Press `?` on the page for its keyboard shortcuts. An address such as `index.html#plan-your-day:12` opens a demo at 12 seconds.
+
+All of this is public to anyone with the page. Check the Script and Recording tabs before you share it.
+
+## Commit the flow first
+
+`pack` checks that the flow is committed just as it was recorded. Otherwise, nobody else could record the same demo. For a draft, use `--allow-dirty`.
+
+It warns you when the commit is not pushed yet. For GitHub and GitLab, it links to the script and the spec at that commit.
+
+## Several demos on one page
+
+Give each take its own directory, then pack them together:
+
+```bash
+autocue --out takes/plan record plan.flow.mjs
+autocue --out takes/share record share.flow.mjs
+autocue pack takes/plan takes/share --to site --title "Todo demos"
+```
+
+## Upload it
+
+`upload` puts a bundle in an S3-compatible bucket, such as Amazon S3, Cloudflare R2 or MinIO, and prints its address. Describe the bucket in the config:
+
+```ts
+upload: {
+  endpoint: 'https://<account>.r2.cloudflarestorage.com',
+  bucket: 'demos',
+  publicUrl: 'https://demos.example.com',
+  prefix: 'todo',
+},
+```
+
+Set the credentials in the environment, as `AUTOCUE_S3_ACCESS_KEY_ID` and `AUTOCUE_S3_SECRET_ACCESS_KEY`. Autocue also reads the `AWS_` ones. Then:
+
+```bash
+autocue upload --name plan-your-day
+```
+
+Anyone who can open the bucket's public address can see the demo. Autocue does not change who that is. It will not overwrite a demo unless you pass `--replace`.

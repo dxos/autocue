@@ -1,8 +1,9 @@
-import { Console, Deferred, Effect, FileSystem, Option, Path, Schedule } from 'effect';
-import { Argument, Command, Flag } from 'effect/cli';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
 import { homedir } from 'node:os';
+
+import { Console, Deferred, Effect, FileSystem, Option, Path, Schedule } from 'effect';
+import { Argument, Command, Flag } from 'effect/cli';
 
 import { fail, failedTo } from '../AutocueError.ts';
 import { serveApp } from '../DevServer.ts';
@@ -12,7 +13,18 @@ import { Inputs, isOpName, parseAssignments, RunStatus, type StepResult, Take } 
 import { resolveOptions } from '../session/Options.ts';
 import { serverLayer, serveSession } from '../session/Server.ts';
 import { makeSession } from '../session/Session.ts';
-import { headed, keepBoot, optionalPath, print, profile, root, seconds, settings, theme, url } from './shared.ts';
+import {
+  headed,
+  keepBoot,
+  optionalPath,
+  print,
+  profile,
+  root,
+  seconds,
+  settings,
+  theme,
+  url,
+} from './shared.ts';
 
 export const describeStep = ({ step, name, ok, skipped, replayed, error }: StepResult, of: number) => {
   const mark = ok ? (skipped ? '-' : '\u2713') : '\u2717';
@@ -38,7 +50,9 @@ export const open = Command.make(
       Argument.optional,
     ),
     manual: Flag.Boolean('manual').pipe(
-      Flag.withDescription('Open a window for a person to record themselves. Autocue drives it and records nothing'),
+      Flag.withDescription(
+        'Open a window for a person to record themselves. Autocue drives it and records nothing',
+      ),
       Flag.withDefault(false),
     ),
     peers,
@@ -77,7 +91,9 @@ export const open = Command.make(
       peers: names,
       headed: input.headed,
       keepBoot: input.keepBoot,
-      profile: (yield* optionalPath(input.profile)) ?? (input.manual ? path.join(stateDirectory(), 'profile') : undefined),
+      profile:
+        (yield* optionalPath(input.profile)) ??
+        (input.manual ? path.join(stateDirectory(), 'profile') : undefined),
       ...Option.match(input.url, { onNone: () => ({}), onSome: (url) => ({ url }) }),
       ...Option.match(input.theme, { onNone: () => ({}), onSome: (theme) => ({ theme }) }),
     });
@@ -104,7 +120,10 @@ export const open = Command.make(
   Command.withDescription('Start a session: a browser that records while you drive it'),
   Command.withExamples([
     { command: 'autocue open http://localhost:3000', description: 'Record an app that is already running' },
-    { command: 'autocue open --manual', description: 'Open a window to record yourself, with autocue driving' },
+    {
+      command: 'autocue open --manual',
+      description: 'Open a window to record yourself, with autocue driving',
+    },
     { command: 'autocue open --peers Alice,Bob', description: 'Record two people side by side' },
   ]),
 );
@@ -136,7 +155,10 @@ const detach = Effect.fnUntraced(function* (out: string) {
     Effect.runFork(
       Effect.flatMap(output, (text) =>
         // This process adds the heading again.
-        Deferred.fail(exited, fail(text.trim().replace(/^ERROR\s+/, '') || 'the session ended as it started')),
+        Deferred.fail(
+          exited,
+          fail(text.trim().replace(/^ERROR\s+/, '') || 'the session ended as it started'),
+        ),
       ),
     );
   });
@@ -156,7 +178,9 @@ const assignments = Argument.String('input').pipe(
 export const perform = Command.make(
   'do',
   {
-    op: Argument.String('op').pipe(Argument.withDescription(`One of ${Object.keys(Inputs).sort().join(', ')}`)),
+    op: Argument.String('op').pipe(
+      Argument.withDescription(`One of ${Object.keys(Inputs).sort().join(', ')}`),
+    ),
     input: assignments,
   },
   Effect.fnUntraced(function* ({ op, input }) {
@@ -185,14 +209,20 @@ const stepRef = (name: string, description: string) =>
 export const run = Command.make(
   'run',
   {
-    flow: Argument.File('flow').pipe(Argument.withDescription('The flow. The last one run by default'), Argument.optional),
+    flow: Argument.File('flow').pipe(
+      Argument.withDescription('The flow. The last one run by default'),
+      Argument.optional,
+    ),
     from: stepRef('from', 'Step to start at, by number or name. Where the last run stopped by default'),
     until: stepRef('until', 'Step to stop after'),
     restart: Flag.Boolean('restart').pipe(
       Flag.withDescription('Begin a new take: reload the app and do the steps before --from off camera'),
       Flag.withDefault(false),
     ),
-    countdown: Flag.Boolean('countdown').pipe(Flag.withDescription('Count down before the first step'), Flag.optional),
+    countdown: Flag.Boolean('countdown').pipe(
+      Flag.withDescription('Count down before the first step'),
+      Flag.optional,
+    ),
   },
   Effect.fnUntraced(function* ({ flow, from, until, restart, countdown }) {
     const { out } = yield* settings;
@@ -236,7 +266,9 @@ export const run = Command.make(
     }
     if (!json) {
       yield* Console.log(
-        status.next === null ? 'the flow is finished' : `stopped before step ${status.next}. \`autocue run\` carries on.`,
+        status.next === null
+          ? 'the flow is finished'
+          : `stopped before step ${status.next}. \`autocue run\` carries on.`,
       );
     }
   }),
@@ -245,7 +277,10 @@ export const run = Command.make(
   Command.withExamples([
     { command: 'autocue run demo.flow.ts', description: 'Run every step' },
     { command: 'autocue run', description: 'Carry on from the step that failed or was stopped' },
-    { command: 'autocue run --restart --from "Share it"', description: 'Record a new take that opens on that step' },
+    {
+      command: 'autocue run --restart --from "Share it"',
+      description: 'Record a new take that opens on that step',
+    },
   ]),
 );
 
@@ -260,7 +295,9 @@ export const steps = Command.make(
     const loaded = yield* loadFlow(path.resolve(flow));
     yield* print(
       loaded.steps.map(({ name, setup }) => ({ name, setup: setup ?? false })),
-      loaded.steps.map(({ name, setup }, index) => `${index + 1}. ${name}${setup ? ' (off camera)' : ''}`).join('\n'),
+      loaded.steps
+        .map(({ name, setup }, index) => `${index + 1}. ${name}${setup ? ' (off camera)' : ''}`)
+        .join('\n'),
     );
   }),
 ).pipe(Command.withDescription('List the steps of a flow'));

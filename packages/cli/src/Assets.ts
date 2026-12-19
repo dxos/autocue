@@ -1,5 +1,6 @@
-import { Effect, FileSystem } from 'effect';
 import { fileURLToPath } from 'node:url';
+
+import { Effect, FileSystem } from 'effect';
 
 import { failedTo } from './AutocueError.ts';
 

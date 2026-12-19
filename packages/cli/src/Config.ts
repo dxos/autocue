@@ -102,7 +102,13 @@ export type Config = typeof Config.Type;
 /** Identity, for type checking a config file. */
 export const defineConfig = (config: Config): Config => config;
 
-const NAMES = ['autocue.config.ts', 'autocue.config.mts', 'autocue.config.mjs', 'autocue.config.js', 'autocue.config.json'];
+const NAMES = [
+  'autocue.config.ts',
+  'autocue.config.mts',
+  'autocue.config.mjs',
+  'autocue.config.js',
+  'autocue.config.json',
+];
 
 export type LoadedConfig = { config: Config; file?: string | undefined };
 
@@ -134,10 +140,12 @@ export const loadConfig = Effect.fn('loadConfig')(function* (named?: string) {
     return none;
   }
   const raw = file.endsWith('.json')
-    ? yield* fs.readFileString(file).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))),
-        Effect.mapError(failedTo(`read ${file}`)),
-      )
+    ? yield* fs
+        .readFileString(file)
+        .pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))),
+          Effect.mapError(failedTo(`read ${file}`)),
+        )
     : yield* importDefault(file);
   const config = yield* Schema.decodeUnknownEffect(Config)(raw, { onExcessProperty: 'error' }).pipe(
     Effect.mapError(failedTo(`use ${file}`)),
@@ -147,7 +155,9 @@ export const loadConfig = Effect.fn('loadConfig')(function* (named?: string) {
     file,
     config: {
       ...config,
-      ...(config.serve ? { serve: { ...config.serve, cwd: path.resolve(base, config.serve.cwd ?? '.') } } : {}),
+      ...(config.serve
+        ? { serve: { ...config.serve, cwd: path.resolve(base, config.serve.cwd ?? '.') } }
+        : {}),
       ...(config.browser?.storageState
         ? { browser: { ...config.browser, storageState: path.resolve(base, config.browser.storageState) } }
         : {}),
