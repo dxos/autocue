@@ -44,5 +44,3 @@ ready to record
 ```
 
 Autocue looks for ffmpeg on your `PATH`. To use another copy, set `FFMPEG_PATH`.
-
-Next, [make a demo with your agent](../first-demo/).

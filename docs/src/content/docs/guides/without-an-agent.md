@@ -9,7 +9,7 @@ An agent can [make the whole demo for you](../../start/first-demo/). In this gui
 
 ## 1. Start your app
 
-Start it the way you always do, such as `npm run dev`. Note the address it prints.
+Start it the way you always do, such as `npm run dev`. Note the address it prints. If people have to sign in to it, [set that up](../your-app/#sign-in) too.
 
 ## 2. Write a config and a flow
 
@@ -47,7 +47,7 @@ export default {
 
 `demo` has the gestures: click, type, scroll and [the others](../../reference/gestures/). Each step becomes a chapter, and its name is the caption.
 
-The `waitFor` line matters most. It holds the step until the new task shows, so the viewer sees the result.
+The `waitFor` line matters most. It holds the step until the new task shows, so the viewer sees the result. [Write a flow](../flows/) covers setup steps and captions.
 
 ## 4. Record it
 
@@ -71,8 +71,4 @@ autocue preview
 
 The page has the video, its chapters, the script, and what it was recorded from. `--allow-dirty` is for drafts. Without it, `pack` asks you to commit the flow first, so that others can record the same demo.
 
-## Next
-
-- [Write a flow](../flows/) covers setup steps, captions and flows that work every time.
-- [Set it up for your app](../your-app/) covers dev servers and sign-in.
-- [Publish your demo](../../start/publish/#publish-it-without-an-agent) puts it on autocue.dev.
+If you want it online, [publish it](../../start/publish/#publish-it-without-an-agent).
