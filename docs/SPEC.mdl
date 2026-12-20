@@ -1,7 +1,7 @@
 ---
 id: dev.autocue.docs
 name: Autocue docs
-version: 0.4.2
+version: 0.4.3
 ---
 
 The docs take someone from their first demo to every setting that Autocue has. They are for people who build web apps,

@@ -27,7 +27,7 @@ npx autocue do text selector=main
 npx autocue stop
 ```
 
-`open` returns once the app is ready, and leaves the browser running. A new take moves the last video to `.autocue/previous`. Read the screenshot: its path is printed. `text` and `count` read the page for less. Each session starts with an empty browser, unless the config or `--profile` says otherwise. Run `stop` when you are done. A session with nothing happening ends by itself after 30 minutes.
+`open` returns once the app is ready, and leaves the browser running. A new take moves the last video to `.autocue/previous`, and a recording that was never trimmed to `.autocue/untrimmed`. Read the screenshot: its path is printed. `text` and `count` read the page for less. Each session starts with an empty browser, unless the config or `--profile` says otherwise. Run `stop` when you are done. A session with nothing happening ends by itself after 30 minutes.
 
 These take a target, which is `selector` or `text`, and may have `exact` and `timeout`:
 

@@ -1,7 +1,7 @@
 ---
 id: dev.autocue.site
 name: Autocue site
-version: 0.4.2
+version: 0.4.3
 ---
 
 autocue.dev is one site. It has the docs, a page for each demo that someone published, and Explore, where people find

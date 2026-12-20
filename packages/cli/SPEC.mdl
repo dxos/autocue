@@ -1,7 +1,7 @@
 ---
 id: dev.autocue.cli
 name: Autocue CLI
-version: 0.4.2
+version: 0.4.3
 ---
 
 Autocue records demos of web apps. A person or a coding agent writes the demo as a script, and the `autocue` command
