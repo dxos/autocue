@@ -370,7 +370,8 @@ feat F-3: What a stranger publishes is data
 
   req F-3.2: A manifest that does not fit its schema shows no page.
 
-  req F-3.3: The policy of a demo page names the site's own scripts by hash, so no other inline script runs.
+  req F-3.3: Every page has the same policy, which the build writes. It names the site's own inline scripts by hash, so
+    the browser runs no script from anywhere else. The Worker never shows a demo without it.
 
   req F-3.4: Text from a manifest is always shown as text. A link from one must start with `https://`, and a download
     must be a file of that demo.
@@ -378,7 +379,7 @@ feat F-3: What a stranger publishes is data
   req F-3.5: The Worker gives out only the files that a manifest names. It picks the type from the name, and never one
     that a browser would run.
 
-  req F-3.6: No other site can put a demo page in a frame.
+  req F-3.6: No other site can put a page of this one in a frame.
 
   req F-3.7: The publisher's server must use HTTPS. A record, a manifest or an answer from an API that is longer than
     4 MB is not read.
@@ -555,13 +556,6 @@ feat F-9: How it is built and deployed
   req F-9.4: The tests run the real Worker, the real CLI and a real atproto server on one computer. Bluesky's API is
     the only stand-in.
 ```
-
-## Known gaps
-
-The code does not do these yet:
-
-- Explore, the docs and the other pages have no policy for scripts or frames, and they share a browser's storage with the
-  sign-in [F-3.3], [F-3.6].
 
 ## Acceptance criteria
 
@@ -974,4 +968,13 @@ decision D-39: New demos and listed ones are checked apart, and few may wait.
   for: user:wittjosiah
   affects: [F-5.11]
   why: Anyone can add a demo whose post does not exist, and that should cost the others nothing.
+```
+
+```mdl
+decision D-40: Explore, the docs and the other pages get the policy that demo pages had.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-3.3, F-3.6]
+  why: A sign-in is kept in the browser's storage, which every page of the site can read.
 ```

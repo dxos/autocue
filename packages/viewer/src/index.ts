@@ -183,7 +183,7 @@ const json = (value: unknown, seconds: number) =>
   Response.json(value, { headers: { ...COMMON, 'cache-control': `public, max-age=${seconds}` } });
 
 const showPage = Effect.fn('showPage')(function* (url: URL, actor: string, name: string) {
-  const { ASSETS, PLC_URL } = yield* Env;
+  const { ASSETS } = yield* Env;
   const { publisher, manifest, post } = yield* findDemo(actor, name);
   const [demo] = manifest.demos;
   const video = demo.videos.find(({ src }) => src.endsWith('.mp4'))?.src;
@@ -203,7 +203,6 @@ const showPage = Effect.fn('showPage')(function* (url: URL, actor: string, name:
   const response = yield* demoPage({
     assets: ASSETS,
     origin: url.origin,
-    local: PLC_URL.startsWith('http://'),
     manifest,
     publisher,
     name,

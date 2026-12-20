@@ -1,10 +1,58 @@
+import { createHash } from 'node:crypto';
+import { appendFileSync, globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
+/**
+ * Lets every page run the site's own scripts and nothing else, and keeps other sites from framing it. A sign-in is kept
+ * in the browser's storage, which all pages share. The Worker gives a demo's page the same policy.
+ */
+const policy = {
+  name: 'policy',
+  hooks: {
+    'astro:build:done': ({ dir }) => {
+      const root = fileURLToPath(dir);
+      const scripts = globSync('**/*.html', { cwd: root }).flatMap((page) =>
+        Array.from(
+          readFileSync(`${root}/${page}`, 'utf8').matchAll(
+            /<script(?![^>]*(?:\ssrc=|type="application\/json"))[^>]*>([\s\S]*?)<\/script>/g,
+          ),
+          ([, script]) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`,
+        ),
+      );
+      const rules = [
+        "default-src 'none'",
+        // WebAssembly is for the search.
+        `script-src 'self' 'wasm-unsafe-eval' ${[...new Set(scripts)].sort().join(' ')}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https://cdn.bsky.app",
+        "media-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "worker-src 'self'",
+        // Signing in and liking go to the server of whoever does, which can be anywhere, and on this computer in a test.
+        "connect-src 'self' https: http://127.0.0.1:* http://localhost:*",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ];
+      const header = `  Content-Security-Policy: ${rules.join('; ')}`;
+      if (header.length > 2_000) {
+        throw new Error(
+          `Cloudflare drops a header line over 2000 characters, and the policy has ${header.length}`,
+        );
+      }
+      appendFileSync(`${root}/_headers`, `/*\n${header}\n`);
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://autocue.dev',
   integrations: [
+    policy,
     // Neither is for finding: one waits for the server to fill it, and the other ends a sign-in.
     sitemap({ filter: (page) => !/\/(demo-page|signed-in)\/$/.test(page) }),
     starlight({

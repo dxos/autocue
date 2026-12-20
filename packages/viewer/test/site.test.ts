@@ -1,10 +1,10 @@
-import { cpSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Page } from 'playwright';
 import { afterAll, assert, beforeAll, describe, test, vi } from 'vitest';
 
-import { BUNDLE, makeWorld, type World } from './world.ts';
+import { BUNDLE, makeWorld, SITE, type World } from './world.ts';
 
 const COLLECTION = 'place.wisp.fs';
 const POST = 'app.bsky.feed.post';
@@ -443,6 +443,28 @@ describe('autocue.dev', () => {
     // In the record, but not a file that the manifest names.
     assert.strictEqual((await fetch(`${address}index.html`)).status, 404);
     assert.strictEqual((await fetch(`${world.site}/demo/${world.blocked}/evil/`)).status, 404);
+  });
+
+  test('every page runs the scripts of the site and no others', async () => {
+    const page = await world.browser.newPage();
+    const problems = watch(page);
+    const pages = globSync('**/index.html', { cwd: SITE }).filter((file) => !file.startsWith('demo-page'));
+    assert.isAbove(pages.length, 20);
+    for (const file of pages) {
+      const answer = await page.goto(`${world.site}/${file.replace('index.html', '')}`, {
+        waitUntil: 'networkidle',
+      });
+      assert.include(answer?.headers()['content-security-policy'], "frame-ancestors 'none'", file);
+    }
+    assert.deepStrictEqual(problems, []);
+
+    await page.evaluate(() => {
+      const script = document.createElement('script');
+      script.textContent = 'document.title = "taken over"';
+      document.body.append(script);
+    });
+    assert.notStrictEqual(await page.title(), 'taken over');
+    await page.close();
   });
 
   test('a demo is deleted with its post, and nothing else is', async () => {

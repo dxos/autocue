@@ -12,6 +12,7 @@ import { createTestHarness } from 'wrangler';
 
 const BIN = fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url));
 export const BUNDLE = fileURLToPath(new URL('../../../docs/public/demo', import.meta.url));
+export const SITE = fileURLToPath(new URL('../../../docs/dist', import.meta.url));
 const PASSWORD = 'test-only-password';
 const LIKE = 'app.bsky.feed.like';
 const POST = 'app.bsky.feed.post';
