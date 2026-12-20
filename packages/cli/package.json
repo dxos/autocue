@@ -1,6 +1,6 @@
 {
   "name": "@dxos/autocue",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Record, trim, narrate and share demos of any web app, driven by an agent or a script.",
   "keywords": [
     "cli",
