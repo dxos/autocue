@@ -13,11 +13,6 @@ export default defineConfig({
       favicon: '/icon.svg',
       // For whatever cannot read an SVG, such as the links on a Bluesky profile.
       head: [{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon.png' } }],
-      logo: {
-        dark: './src/assets/logo-dark.svg',
-        light: './src/assets/logo-light.svg',
-        replacesTitle: true,
-      },
       customCss: ['./src/styles/custom.css'],
       components: {
         Footer: './src/components/Footer.astro',

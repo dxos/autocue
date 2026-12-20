@@ -43,17 +43,3 @@
 [data-has-sidebar] .page > header {
   padding-inline-end: var(--sl-nav-pad-x);
 }
-
-.site-title img {
-  height: 1.35rem;
-}
-@media (max-width: 24rem) {
-  .site-title img {
-    height: 1.2rem;
-  }
-}
-@media (max-width: 22rem) {
-  .site-title img {
-    height: 1rem;
-  }
-}
