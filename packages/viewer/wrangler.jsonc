@@ -13,7 +13,7 @@
     "directory": "../../docs/dist",
     "binding": "ASSETS",
     // The Worker is asked only for what is not a static file, and for these.
-    "run_worker_first": ["/demo/*", "/demo-page/*"],
+    "run_worker_first": ["/demo/*", "/demo-page/*", "/features/*"],
     // With a page for it here, that would answer before the Worker is asked for a demo.
     "not_found_handling": "none",
   },

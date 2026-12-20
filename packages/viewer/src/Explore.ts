@@ -11,24 +11,48 @@ import { getPosts, isHidden, MAX_POSTS, type Post } from './AppView.ts';
 
 const MINUTE = 60_000;
 const PAGE = 24;
-/** How many demos one round asks about. */
+/** How many demos one round asks about, of those it knows and again of new ones, so that neither holds up the other. */
 const ROUND = 500;
+/** How many new demos may wait for their post to be found. Anyone can add some whose post does not exist. */
+const WAITING = 1_000;
 
 export type Found = Pick<Listed, 'did' | 'name' | 'handle' | 'title' | 'seconds' | 'poster' | 'video'> & {
   readonly post: string;
 };
 
 const Due = Schema.Array(
-  Schema.Struct({ did: Schema.String, name: Schema.String, post: Schema.String, found: Schema.Finite }),
+  Schema.Struct({
+    did: Schema.String,
+    name: Schema.String,
+    post: Schema.String,
+    handle: Schema.String,
+    found: Schema.Finite,
+    shown: Schema.Int,
+  }),
 );
 
 const decodeDue = Schema.decodeUnknownEffect(Due);
 const decodeListed = Schema.decodeUnknownEffect(Schema.Array(Listed));
 
-/** Whether a post links to the page of its author's demo, so that the likes of some other post do not count for it. */
-const links = ({ record }: Post, name: string) =>
+/** Whether a post links to a demo's page here, so that the likes of some other post do not count for it. */
+const links = (
+  { record }: Post,
+  { accounts, name, local }: { accounts: ReadonlyArray<string>; name: string; local: boolean },
+) =>
   (record.facets ?? []).some(({ features }) =>
-    features.some(({ uri = '' }) => URL.canParse(uri) && new URL(uri).pathname.split('/')[3] === name),
+    features.some(({ uri = '' }) => {
+      if (!URL.canParse(uri)) {
+        return false;
+      }
+      const { origin, hostname, pathname } = new URL(uri);
+      const [, folder, account = '', demo] = pathname.split('/');
+      return (
+        (origin === 'https://autocue.dev' || (local && hostname === '127.0.0.1')) &&
+        folder === 'demo' &&
+        accounts.includes(account) &&
+        demo === name
+      );
+    }),
   );
 
 export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
@@ -56,6 +80,7 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
       );
       CREATE INDEX IF NOT EXISTS popular ON demos (shown, likes DESC, posted DESC);
       CREATE INDEX IF NOT EXISTS latest ON demos (shown, posted DESC);
+      CREATE INDEX IF NOT EXISTS waiting ON demos (found) WHERE checked = 0;
     `);
   }
 
@@ -105,8 +130,17 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
         now,
       );
       if (rowsWritten > 0) {
-        // Bluesky takes a moment to see a new post.
-        yield* Effect.promise(() => this.ctx.storage.setAlarm(now + 2_000));
+        this.#sql.exec(
+          `DELETE FROM demos WHERE checked = 0
+            AND found < (SELECT found FROM demos WHERE checked = 0 ORDER BY found DESC LIMIT 1 OFFSET ?)`,
+          WAITING - 1,
+        );
+        // Bluesky takes a moment to see a new post. One demo after another must not keep putting this off.
+        const soon = now + 2_000;
+        const next = yield* Effect.promise(() => this.ctx.storage.getAlarm());
+        if (next === null || next > soon) {
+          yield* Effect.promise(() => this.ctx.storage.setAlarm(soon));
+        }
       }
     },
   );
@@ -144,19 +178,23 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
 
   readonly #refresh = Effect.gen({ self: this }, function* () {
     const now = yield* Clock.currentTimeMillis;
-    const due = yield* decodeDue(
-      this.#sql
-        .exec(
-          `SELECT did, name, post, found FROM demos
-            WHERE checked <= ? OR (checked <= ? AND (shown = 0 OR posted > ?))
-            ORDER BY checked LIMIT ?`,
-          now - 60 * MINUTE,
-          now - 4 * MINUTE,
-          now - 48 * 60 * MINUTE,
-          ROUND,
-        )
-        .toArray(),
-    );
+    const due = yield* decodeDue([
+      ...this.#sql.exec(
+        `SELECT did, name, post, handle, found, shown FROM demos
+          WHERE checked = 0 ORDER BY found DESC LIMIT ?`,
+        ROUND,
+      ),
+      ...this.#sql.exec(
+        `SELECT did, name, post, handle, found, shown FROM demos
+          WHERE checked > 0 AND (checked <= ? OR (checked <= ? AND (shown = 0 OR posted > ?)))
+          ORDER BY checked LIMIT ?`,
+        now - 60 * MINUTE,
+        now - 4 * MINUTE,
+        now - 48 * 60 * MINUTE,
+        ROUND,
+      ),
+    ]);
+    const local = this.env.APPVIEW_URL.startsWith('http://');
     const parts = Array.from({ length: Math.ceil(due.length / MAX_POSTS) }, (_, index) =>
       due.slice(index * MAX_POSTS, (index + 1) * MAX_POSTS),
     );
@@ -169,16 +207,19 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
         ).pipe(
           Effect.map((posts) => {
             const byUri = new Map(posts.map((post) => [post.uri, post]));
-            for (const { did, name, post: uri, found } of part) {
+            for (const { did, name, post: uri, handle, found, shown } of part) {
               const post = byUri.get(uri);
-              if (post) {
-                const shown = post.author.did === did && links(post, name) && !isHidden(post);
+              // One that did link here still does, though its author may have another handle now.
+              const own =
+                post?.author.did === did &&
+                (shown === 1 || links(post, { accounts: [did, handle, post.author.handle], name, local }));
+              if (post && own) {
                 this.#sql.exec(
                   `UPDATE demos SET checked = ?, shown = ?, posted = ?, likes = ?, replies = ?, handle = coalesce(?, handle)
                     WHERE did = ? AND name = ? AND post = ?`,
                   // When Bluesky first saw it, as a post can claim any date.
                   now,
-                  shown ? 1 : 0,
+                  isHidden(post) ? 0 : 1,
                   Date.parse(post.indexedAt),
                   post.likeCount ?? 0,
                   post.replyCount ?? 0,
@@ -187,11 +228,13 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
                   name,
                   uri,
                 );
-              } else if (found < now - 10 * MINUTE) {
+              } else if (post || found < now - 10 * MINUTE) {
                 this.#sql.exec('DELETE FROM demos WHERE did = ? AND name = ? AND post = ?', did, name, uri);
               }
             }
           }),
+          // The others are asked about all the same.
+          Effect.catchCause((cause) => Effect.logError(Cause.pretty(cause))),
         ),
       { concurrency: 4, discard: true },
     );

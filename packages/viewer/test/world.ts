@@ -33,7 +33,9 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
   const closed = new Set<string>();
   /** Replies that the author of the first post hid. */
   const hidden = new Set<string>();
+  /** By the address of a post, or the DID of an account. */
   const labels = new Map<string, string>();
+  const labelsOf = (subject: string) => (labels.has(subject) ? [{ val: labels.get(subject) }] : []);
   /** Posts that moderators took down. */
   const takenDown = new Set<string>();
   let network: TestNetworkNoAppView;
@@ -48,7 +50,12 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
     );
     return found.flat();
   };
-  const profile = (did: string) => ({ did, handle: handleOf(names.get(did)), displayName: names.get(did) });
+  const profile = (did: string) => ({
+    did,
+    handle: handleOf(names.get(did)),
+    displayName: names.get(did),
+    labels: labelsOf(did),
+  });
   const view = (post: Record_ & { did: string }, all: Awaited<ReturnType<typeof read>>, viewer?: string) => {
     const likes = all.likes.filter(({ value }) => value.subject.uri === post.uri);
     const own = likes.find(({ did }) => did === viewer);
@@ -60,7 +67,7 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
       likeCount: likes.length,
       replyCount: all.posts.filter(({ value }) => value.reply?.parent.uri === post.uri).length,
       indexedAt: post.value.createdAt,
-      labels: labels.has(post.uri) ? [{ val: labels.get(post.uri) }] : [],
+      labels: labelsOf(post.uri),
       ...(viewer
         ? {
             viewer: {
@@ -107,6 +114,10 @@ export const makeWorld = async ({ port }: { port?: number } = {}) => {
           }
           case 'app.bsky.feed.getPosts': {
             const uris = url.searchParams.getAll('uris');
+            // It refuses them all for one that cannot be a post.
+            if (!uris.every((uri) => /\/[2-7a-z]{13}$/.test(uri))) {
+              return undefined;
+            }
             return {
               posts: all.posts.filter(({ uri }) => uris.includes(uri)).map((post) => view(post, all, viewer)),
             };

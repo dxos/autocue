@@ -7,8 +7,8 @@ import { loadFlow } from '../Flow.ts';
 import { isOpen } from '../session/Client.ts';
 import { resolveOptions } from '../session/Options.ts';
 import { makeSession } from '../session/Session.ts';
-import { describeStep } from './session.ts';
-import { headed, keepBoot, optionalPath, profile, settings, theme, url } from './shared.ts';
+import { describeStep, describeTake } from './session.ts';
+import { headed, keepBoot, optionalPath, print, profile, settings, theme, url } from './shared.ts';
 import { runTrim, trimFlags } from './trim.ts';
 
 export const record = Command.make(
@@ -46,15 +46,15 @@ export const record = Command.make(
     });
     // Progress goes to standard error, so --json leaves one document on standard output.
     const say = json ? Console.error : Console.log;
-    const status = yield* Effect.gen(function* () {
+    const { status, take } = yield* Effect.gen(function* () {
       yield* serveApp(config.serve, options.url, out);
       const session = yield* makeSession(options);
       yield* session.open(flow);
       const status = yield* session.run({ file }, (result) => say(describeStep(result, flow.steps.length)));
       // Also when a step failed: the recording shows how.
-      const take = yield* session.finish;
-      yield* take.warning ? Console.error(`warning: ${take.warning}`) : Effect.void;
-      return status;
+      const { warning, ...take } = yield* session.finish;
+      yield* warning ? Console.error(`warning: ${warning}`) : Effect.void;
+      return { status, take };
     }).pipe(Effect.scoped);
     if (status.state !== 'done') {
       const last = status.results.at(-1);
@@ -62,9 +62,7 @@ export const record = Command.make(
         `stopped at step ${status.next}.${last?.screenshot ? ` It looked like this: ${last.screenshot}` : ''}`,
       );
     }
-    if (!raw) {
-      yield* runTrim(trimming);
-    }
+    yield* raw ? print(take, describeTake(take)) : runTrim(trimming);
   }),
 ).pipe(
   Command.withDescription('Record a flow from start to finish, and trim it'),

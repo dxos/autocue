@@ -51,7 +51,7 @@ autocue open --manual --profile .autocue-profile
 autocue record demo.flow.mjs --profile .autocue-profile
 ```
 
-Keep the profile out of git, as it holds your session.
+Keep the profile out of git, as it holds your sign-in.
 
 **Use a Playwright storage state.** Use this when your Playwright tests already save one:
 

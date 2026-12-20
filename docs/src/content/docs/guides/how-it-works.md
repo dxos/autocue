@@ -40,7 +40,7 @@ Captions are never part of the recording. They are a separate track, so a viewer
 
 ## Sessions
 
-A **session** is a browser that stays open between commands. Your agent uses one to try things in your app before it writes the flow. `autocue open` starts it in the background, and commands such as `autocue do click` send it one action at a time.
+A **session** is a browser that stays open between commands. Your agent uses one to try things in your app before it writes the flow. `autocue open` starts it in the background, and commands such as `autocue do click` send it one gesture at a time.
 
 Only programs on your own computer can reach a session, and they need a token that `autocue open` saves in the take's folder. [Drive a session from the shell](../sessions/) shows how to use one yourself.
 

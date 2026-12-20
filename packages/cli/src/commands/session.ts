@@ -22,7 +22,7 @@ export const describeStep = ({ step, name, ok, skipped, replayed, error }: StepR
   return `${mark} ${step}/${of} ${name}${note}${error ? `\n  ${error.replaceAll('\n', '\n  ')}` : ''}`;
 };
 
-const describeTake = (take: Take) =>
+export const describeTake = (take: Take) =>
   take.video
     ? `recorded ${seconds(take.seconds ?? 0)} to ${take.video}${take.warning ? `\nwarning: ${take.warning}` : ''}\nnext: autocue trim`
     : 'session ended';
@@ -101,7 +101,7 @@ export const open = Command.make(
       );
       yield* Effect.raceAllFirst([
         stopped,
-        session.closed,
+        session.closed.pipe(Effect.andThen(keep)),
         session.forgotten.pipe(
           Effect.andThen(Console.log(`nothing happened for ${(options.endAfter ?? 0) / 60_000} minutes`)),
           Effect.andThen(keep),

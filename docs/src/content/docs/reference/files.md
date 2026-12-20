@@ -23,7 +23,7 @@ Each recording and what is made from it goes in one folder, `.autocue` unless yo
 
 In a demo with several people, there is also a recording of each, such as `alice.webm`.
 
-`record` and `open` start a new take, and move the last one to `previous/` if it has a video. A take that failed has none, so it never replaces the one in `previous/`. To keep more than two, use another `--out`.
+`record` and `open` start a new take, and move the last one out of the way. A take with a video goes to `previous/`. A recording that was never trimmed, such as one that failed, goes to `untrimmed/`, so it never replaces a video. Each folder holds one take. To keep more, use another `--out`.
 
 ## demo.json
 

@@ -194,6 +194,8 @@ export const startRecorder = Effect.fn('startRecorder')(function* (
     // Outside the turn that encodes: stopping may wait for a frame that is waiting for its own.
     stop: (at, file) =>
       Effect.tryPromise({ try: () => page.screencast.stop(), catch: failedTo('stop recording') }).pipe(
+        // Whoever closed the window has stopped it, and what it recorded is on the disk.
+        Effect.catch((error) => (page.isClosed() ? Effect.void : Effect.fail(error))),
         Effect.andThen(turns.withPermits(1)(encode(at, file))),
       ),
   };

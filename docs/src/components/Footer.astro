@@ -1,5 +1,6 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const { hasSidebar } = Astro.locals.starlightRoute;
@@ -29,9 +30,17 @@ const groups = [
 {/* It leaves its space even where it has nothing to say. */}
 {hasSidebar && <Default />}
 <div class="site-footer not-content">
-  <p>
-    Autocue is made by the <a href="https://dxos.org">DXOS</a> team.
-  </p>
+  <div class="about">
+    <p>
+      Autocue is made by the <a href="https://dxos.org">DXOS</a> team.
+    </p>
+    {/* A phone's header has no room for it, and only the docs have a menu. */}
+    {!hasSidebar && (
+      <div class="md:sl-hidden print:hidden">
+        <ThemeSelect />
+      </div>
+    )}
+  </div>
   {groups.map(({ title, links }) => (
     <nav aria-label={title}>
       <h2>{title}</h2>
@@ -64,6 +73,14 @@ const groups = [
   p {
     color: var(--sl-color-gray-3);
   }
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
   h2 {
     margin-bottom: 0.75rem;
     color: var(--sl-color-white);
@@ -91,7 +108,7 @@ const groups = [
     .site-footer {
       grid-template-columns: 1fr 1fr;
     }
-    p {
+    .about {
       grid-column: 1 / -1;
     }
   }

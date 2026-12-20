@@ -32,6 +32,29 @@ describe('autocue.dev', () => {
       value: JSON.parse(JSON.stringify(value)),
     }));
   };
+  /** Publishes as anyone can without the CLI: whatever they like. */
+  const publishRecord = async (
+    repo: string,
+    name: string,
+    manifest: object,
+    files: Record<string, string> = {},
+  ) => {
+    const agent = await world.agentOf(repo);
+    const texts = Object.entries({ ...files, 'autocue.json': JSON.stringify(manifest) });
+    const entries = await Promise.all(
+      texts.map(async ([file, text]) => {
+        const { data } = await agent.com.atproto.repo.uploadBlob(Buffer.from(text));
+        return { name: file, node: { $type: `${COLLECTION}#file`, type: 'file', blob: data.blob } };
+      }),
+    );
+    const root = { $type: `${COLLECTION}#directory`, type: 'directory', entries };
+    await agent.com.atproto.repo.putRecord({
+      repo,
+      collection: COLLECTION,
+      rkey: name,
+      record: { $type: COLLECTION, site: name, root, createdAt: new Date().toISOString() },
+    });
+  };
   const listed = async () => {
     const response = await fetch(`${world.site}/api/explore?sort=latest`);
     const { demos }: { demos: ReadonlyArray<{ name: string; likes: number; replies: number }> } =
@@ -63,6 +86,30 @@ describe('autocue.dev', () => {
     assert.match(stdout, /weekend\/weekend\.flow\.mjs/);
     assert.match(stdout, /Nothing is published yet/);
     assert.deepStrictEqual(await Promise.all([record(COLLECTION), record(POST)]), [[], []]);
+  });
+
+  test('a demo whose post is not about it is never listed, and holds up no other', async () => {
+    const agent = await world.agentOf(visitor);
+    const manifest = JSON.parse(readFileSync(join(BUNDLE, 'autocue.json'), 'utf8'));
+    const link = {
+      $type: 'app.bsky.richtext.facet#link',
+      uri: 'https://example.com/demo/bob.test/borrowed/',
+    };
+    const { data } = await agent.com.atproto.repo.createRecord({
+      repo: visitor,
+      collection: POST,
+      record: {
+        text: 'Elsewhere',
+        createdAt: new Date().toISOString(),
+        facets: [{ index: { byteStart: 0, byteEnd: 9 }, features: [link] }],
+      },
+    });
+    const posts = { borrowed: data.uri, malformed: `at://${visitor}/${POST}/none` };
+    for (const [name, post] of Object.entries(posts)) {
+      await publishRecord(visitor, name, { ...manifest, post });
+      assert.strictEqual((await fetch(`${world.site}/demo/bob.test/${name}/`)).status, 200);
+    }
+    // The test of Explore finds only the demo that is published next.
   });
 
   test('a demo is published with a post, and plays', async () => {
@@ -101,6 +148,8 @@ describe('autocue.dev', () => {
     assert.strictEqual(part.status, 206);
     assert.strictEqual(part.headers.get('content-range'), `bytes 100-199/${video.length}`);
     assert.deepStrictEqual(Buffer.from(await part.arrayBuffer()), video.subarray(100, 200));
+    const clip = await fetch(`${world.site}/features/together.mp4`, { headers: { range: 'bytes=0-1' } });
+    assert.strictEqual(clip.status, 206);
     const script = await fetch(`${address}weekend/weekend.flow.mjs`);
     assert.strictEqual(script.headers.get('content-type'), 'text/plain; charset=utf-8');
   });
@@ -182,6 +231,18 @@ describe('autocue.dev', () => {
     await page.reload();
     await page.getByText('Alice limits who can comment.').waitFor();
     assert.strictEqual(await page.getByRole('textbox', { name: 'Add a comment' }).count(), 0);
+
+    // Their server is out of reach as the sign-in has to be renewed, and they stay signed in.
+    await page.clock.setFixedTime(Date.now() + 24 * 3_600_000);
+    await page.route('**/oauth/token', (route) => route.abort());
+    await page.reload();
+    await page.getByText('Does the list sync?').waitFor();
+    await page
+      .getByRole('button', { name: /^Like \d/ })
+      .first()
+      .click();
+    await page.getByRole('alert').first().waitFor();
+    assert.include((await page.evaluate(() => localStorage.getItem('autocue:viewer'))) ?? '', visitor);
     await page.context().close();
   });
 
@@ -232,6 +293,10 @@ describe('autocue.dev', () => {
     world.hidden.add(off);
     world.labels.set(rude, 'rude');
     await vi.waitFor(async () => assert.deepStrictEqual(await shown(), ['Does the list sync?']), wait);
+    // Bluesky shows this account's posts only to people who are signed in, as it asked.
+    world.labels.set(visitor, '!no-unauthenticated');
+    await vi.waitFor(async () => assert.deepStrictEqual(await shown(), []), wait);
+    world.labels.delete(visitor);
   });
 
   test('a demo goes out of view with its post if moderators hide it, but not if its author deletes it', async () => {
@@ -331,36 +396,21 @@ describe('autocue.dev', () => {
   test('what a stranger publishes cannot run or pose as something else', async () => {
     const manifest = JSON.parse(readFileSync(join(BUNDLE, 'autocue.json'), 'utf8'));
     const [demo] = manifest.demos;
-    const publishAs = async (identifier: string) => {
-      const agent = await world.agentOf(identifier);
-      const upload = async (name: string, text: string) => {
-        const { data } = await agent.com.atproto.repo.uploadBlob(Buffer.from(text));
-        return { name, node: { $type: `${COLLECTION}#file`, type: 'file', blob: data.blob } };
-      };
-      const script = { ...demo.script, file: 'evil.html', url: 'javascript:alert(1)' };
-      const entries = [
-        await upload('evil.html', '<script>alert(1)</script>'),
-        await upload('index.html', '<script>alert(1)</script>'),
-        await upload(
-          'autocue.json',
-          JSON.stringify({
-            ...manifest,
-            title: '</title><script>alert(1)</script>',
-            // Someone else's post, whose likes and comments are not this demo's.
-            post: `at://${visitor}/${POST}/3kaaaaaaaaaaa`,
-            demos: [{ ...demo, script }],
-          }),
-        ),
-      ];
-      const root = { $type: `${COLLECTION}#directory`, type: 'directory', entries };
-      await agent.com.atproto.repo.putRecord({
-        repo: identifier,
-        collection: COLLECTION,
-        rkey: 'evil',
-        record: { $type: COLLECTION, site: 'evil', root, createdAt: new Date().toISOString() },
-      });
+    const script = { ...demo.script, file: 'evil.html', url: 'javascript:alert(1)' };
+    const evil = {
+      ...manifest,
+      title: '</title><script>alert(1)</script>',
+      // Someone else's post, whose likes and comments are not this demo's.
+      post: `at://${visitor}/${POST}/3kaaaaaaaaaaa`,
+      demos: [{ ...demo, script }],
     };
-    await Promise.all([publishAs(did), publishAs(world.blocked)]);
+    const html = '<script>alert(1)</script>';
+    const files = { 'evil.html': html, 'index.html': html };
+    await Promise.all([did, world.blocked].map((each) => publishRecord(each, 'evil', evil, files)));
+    // Its Download button would lead there.
+    const away = { ...demo, videos: [{ src: 'https://example.com/demo.mp4', type: 'video/mp4' }] };
+    await publishRecord(visitor, 'away', { ...manifest, demos: [away] });
+    assert.strictEqual((await fetch(`${world.site}/demo/bob.test/away/`)).status, 404);
 
     const address = `${world.site}/demo/${did}/evil/`;
     const page = await world.browser.newPage();

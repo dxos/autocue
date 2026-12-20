@@ -36,6 +36,8 @@ A gesture waits 5 seconds for the element it acts on. Look at the failed step's 
 
 A new recording moves the last video to `previous/` in the output directory. It stays there until a newer video takes its place, so a recording that fails never costs you one.
 
+A recording that you never trimmed moves to `untrimmed/` instead. Make its video with `autocue trim --out .autocue/untrimmed`.
+
 ## A session is already open
 
 Run `autocue stop`, or pass another `--out`. After a crash you don't have to do anything. Autocue sees that the old session is gone and opens a new one.

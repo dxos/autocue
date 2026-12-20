@@ -1,3 +1,4 @@
+import { isTid } from '@atcute/lexicons/syntax';
 import { Cause, Clock, Context, Effect, Schema } from 'effect';
 
 import { bundleFiles, Manifest } from '../../cli/src/Manifest.ts';
@@ -117,6 +118,11 @@ const isModerated = Effect.fn('isModerated')(function* (publisher: Publisher, po
   );
 });
 
+const ANY_DEMO = 'https://autocue.dev/demo/account/name/';
+/** Whether a path in a manifest stays within the demo. The page plays and downloads whatever is there. */
+const isWithin = (file: string) =>
+  URL.canParse(file, ANY_DEMO) && new URL(file, ANY_DEMO).href.startsWith(ANY_DEMO);
+
 const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
   const publisher = yield* lookUp(actor);
   const site = yield* remember(
@@ -143,10 +149,15 @@ const findDemo = Effect.fn('findDemo')(function* (actor: string, name: string) {
       Effect.fail(notFound(`${name} is not a demo that this site can read`)),
     ),
   );
-  // Only the publisher's own post, as anyone can name any.
-  const post = manifest.post?.startsWith(`at://${publisher.did}/app.bsky.feed.post/`)
-    ? manifest.post
-    : undefined;
+  if (!bundleFiles(manifest).every(isWithin)) {
+    return yield* notFound(`${name} has files from somewhere else`);
+  }
+  // Only the publisher's own post, as anyone can name any. Bluesky refuses a whole list of posts for one that cannot be.
+  const prefix = `at://${publisher.did}/app.bsky.feed.post/`;
+  const post =
+    manifest.post?.startsWith(prefix) && isTid(manifest.post.slice(prefix.length))
+      ? manifest.post
+      : undefined;
   if (post && (yield* isModerated(publisher, post))) {
     return yield* notFound('the post of this demo is hidden on Bluesky');
   }

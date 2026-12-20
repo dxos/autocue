@@ -190,9 +190,12 @@ const getSession = Effect.gen(function* () {
     return yield* new SignedOut();
   }
   const client = yield* getClient;
-  return yield* attempt(() => client.restore(did)).pipe(
-    Effect.catchTag('Refused', () => Effect.andThen(setViewer(undefined), Effect.fail(new SignedOut()))),
-  );
+  const { isExpectedSessionError } = yield* attempt(() => import('@atproto/oauth-client-browser'));
+  return yield* Effect.tryPromise({
+    try: () => client.restore(did),
+    // Their server may only be out of reach, and then they are still signed in.
+    catch: (cause) => (isExpectedSessionError(cause) ? new SignedOut() : refused(cause)),
+  }).pipe(Effect.tapErrorTag('SignedOut', () => setViewer(undefined)));
 });
 
 const Target = Schema.Struct({ uri: Schema.String, cid: Schema.String });
@@ -248,21 +251,20 @@ const Posts = Schema.Struct({
 
 export type Seen = { liked?: string; closed: boolean };
 
-/** The most posts that one request may ask about, and that a page asks about. */
+/** The most posts that one request may ask about. */
 const PART = 25;
-const MOST = 100;
 
 /** What the person signed in did with each post, and whether they may reply to it. */
 export const seen = Effect.fn('seen')(function* (uris: ReadonlyArray<string>) {
   const session = yield* getSession;
-  const parts = Array.from({ length: Math.ceil(Math.min(uris.length, MOST) / PART) }, (_, index) =>
+  const parts = Array.from({ length: Math.ceil(uris.length / PART) }, (_, index) =>
     uris.slice(index * PART, (index + 1) * PART),
   );
   const answers = yield* Effect.forEach(
     parts,
     (part) =>
       ask(session, Posts, `app.bsky.feed.getPosts?${new URLSearchParams(part.map((uri) => ['uris', uri]))}`),
-    { concurrency: 'unbounded' },
+    { concurrency: 4 },
   );
   return new Map(
     answers.flatMap(({ posts }) =>

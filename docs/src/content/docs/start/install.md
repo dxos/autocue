@@ -12,7 +12,7 @@ You don't need an account. Your recordings and the pages you make from them stay
 - [Node.js](https://nodejs.org) 22.18 or later. It runs flows written in TypeScript without a build.
 - [ffmpeg](https://ffmpeg.org), which makes the video. Install it with `brew install ffmpeg` on macOS, or `sudo apt install ffmpeg` on Debian and Ubuntu.
 
-Autocue is tested on macOS and meant to work on Linux. Windows is untested.
+Autocue is tested on macOS and Linux. Windows is untested.
 
 ## Add it to your project
 

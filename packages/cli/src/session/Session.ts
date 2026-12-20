@@ -56,22 +56,23 @@ const slug = (text: string) =>
 
 /**
  * Clears the directory for a new take, whose files would otherwise mix with the last one's. A take that became a video
- * is kept in `previous`, where one that failed never replaces it.
+ * is kept in `previous`, and a recording that was never trimmed in `untrimmed`, so that one that failed does not replace
+ * a video.
  */
 const setAside = Effect.fnUntraced(function* (out: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const previous = path.join(out, 'previous');
-  const keep = yield* fs.exists(path.join(out, 'demo.mp4'));
+  const has = (name: string) => fs.exists(path.join(out, name));
+  const keep = (yield* has('demo.mp4')) ? 'previous' : (yield* has('session.webm')) ? 'untrimmed' : undefined;
   if (keep) {
-    yield* fs.remove(previous, { recursive: true, force: true });
-    yield* fs.makeDirectory(previous);
+    yield* fs.remove(path.join(out, keep), { recursive: true, force: true });
+    yield* fs.makeDirectory(path.join(out, keep));
   }
   yield* Effect.forEach(TAKE_FILES, (name) => {
     const file = path.join(out, name);
     return keep
       ? Effect.flatMap(fs.exists(file), (there) =>
-          there ? fs.rename(file, path.join(previous, name)) : Effect.void,
+          there ? fs.rename(file, path.join(out, keep, name)) : Effect.void,
         )
       : fs.remove(file, { recursive: true, force: true });
   });
@@ -672,7 +673,7 @@ export const makeSession = Effect.fn('makeSession')(function* (options: SessionO
     forgotten: options.endAfter === undefined ? Effect.never : activity.quiet(options.endAfter),
     /** Resolves when the window is closed. */
     closed: Effect.callback<void>((resume) => {
-      first.context.once('close', () => resume(Effect.void));
+      first.page.once('close', () => resume(Effect.void));
     }),
   };
 });

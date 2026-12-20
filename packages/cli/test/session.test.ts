@@ -41,6 +41,23 @@ describe('session', () => {
     assert.match((await run('do', 'click', 'text=All')).stderr, /no session is open/);
   });
 
+  test('closing the window keeps the recording, and the next one sets it aside', async () => {
+    const { ok, run, directory, out } = workspace;
+    const file = join(directory, 'close.flow.mjs');
+    writeFileSync(file, `export default { steps: [{ name: 'Close', run: ({ page }) => page.close() }] };`);
+    await ok('open');
+    await ok('do', 'type', 'selector=[name=title]', 'value=42');
+    // Nothing is left to say how it went.
+    await run('run', file);
+    while (existsSync(join(out, 'session.json'))) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const recording = readFileSync(join(out, 'session.webm'));
+
+    await ok('open');
+    assert.isTrue(readFileSync(join(out, 'untrimmed/session.webm')).equals(recording));
+  });
+
   test('a target is what the viewer sees of the app, not a hidden copy of it or a title', async () => {
     const { ok, run } = workspace;
     await ok('open');
@@ -115,6 +132,8 @@ describe('session', () => {
     assert.match(await ok('init'), /kept .*autocue\.config\.ts.*\nwrote demo\.flow\.mjs/);
     assert.isFalse(existsSync(join(directory, 'autocue.config.mjs')));
     assert.match(await ok('record', 'demo.flow.mjs'), /✓ 2\/2 Read the page/);
+    const { video } = JSON.parse(await ok('record', 'demo.flow.mjs', '--raw', '--json'));
+    assert.strictEqual(video, join(workspace.out, 'session.webm'));
   });
 
   test('nothing without the token gets through', async () => {

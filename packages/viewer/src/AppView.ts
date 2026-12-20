@@ -54,7 +54,7 @@ const askPosts = Effect.fn('askPosts')(function* (appView: string, uris: Readonl
 export const getPosts = (appView: string, uris: ReadonlyArray<string>) =>
   Effect.map(askPosts(appView, uris), (posts) => posts.filter(Schema.is(Post)));
 
-/** Labels that take something out of view in Bluesky's own app, or cover it, for someone who has changed no settings. */
+/** Bluesky's moderation labels for what should not be shown to everyone. */
 const HIDING = new Set([
   '!hide',
   '!takedown',
@@ -83,6 +83,10 @@ const HIDING = new Set([
 /** Whether Bluesky's moderators, or the author, marked it as something not to show to everyone. */
 export const isHidden = ({ labels = [], author }: typeof Labelled.Type) =>
   [...labels, ...(author.labels ?? [])].some(({ val, neg }) => !neg && HIDING.has(val));
+
+/** Whether the author asked, in Bluesky's settings, to be shown only to people who are signed in. Anyone can read here. */
+const isForMembers = ({ author }: Post) =>
+  (author.labels ?? []).some(({ val, neg }) => !neg && val === '!no-unauthenticated');
 
 const Labelled = Schema.Struct({
   author: Schema.Struct({ labels: Schema.optionalKey(Schema.Array(Label)) }),
@@ -161,7 +165,9 @@ export const getThread = Effect.fn('getThread')(function* (appView: string, uri:
   const hidden = new Set(threadgate?.record?.hiddenReplies);
   const below = ({ replies = [] }: Node): ReadonlyArray<{ reply: Post; node: Node }> =>
     replies.flatMap((node) =>
-      node.post && !hidden.has(node.post.uri) && !isHidden(node.post) ? [{ reply: node.post, node }] : [],
+      node.post && !hidden.has(node.post.uri) && !isHidden(node.post) && !isForMembers(node.post)
+        ? [{ reply: node.post, node }]
+        : [],
     );
   const comment = (reply: Post, answers: ReadonlyArray<Comment>): Comment => ({
     uri: reply.uri,
