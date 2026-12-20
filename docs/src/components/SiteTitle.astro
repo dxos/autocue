@@ -9,10 +9,18 @@ const { social } = Astro.locals;
 
 <Default />
 <nav aria-label="Main">
-  <a href={`${base}/explore/`} aria-current={here.startsWith('/explore') ? 'true' : undefined}>
+  <a
+    href={`${base}/explore/`}
+    aria-current={here.startsWith('/explore') ? 'true' : undefined}
+    data-text="Explore"
+  >
     Explore
   </a>
-  <a href={`${base}/start/install/`} aria-current={here === '/' || social ? undefined : 'true'}>
+  <a
+    href={`${base}/start/install/`}
+    aria-current={here === '/' || social ? undefined : 'true'}
+    data-text="Docs"
+  >
     Docs
   </a>
 </nav>
@@ -37,9 +45,30 @@ const { social } = Astro.locals;
   a[aria-current] {
     font-weight: 600;
   }
+  /* Leaves room for the bold text, so that nothing moves from one page to the next. */
+  a::after {
+    content: attr(data-text);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+  }
   @media (max-width: 30rem) {
     nav {
       margin-inline-start: 1rem;
+    }
+  }
+  @media (max-width: 24rem) {
+    nav {
+      gap: 0.75rem;
+      margin-inline-start: 0.75rem;
+    }
+  }
+  @media (max-width: 22rem) {
+    nav {
+      gap: 0.5rem;
+      margin-inline-start: 0.5rem;
     }
   }
 </style>

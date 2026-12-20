@@ -22,9 +22,13 @@ export default defineConfig({
       components: {
         Footer: './src/components/Footer.astro',
         Header: './src/components/Header.astro',
+        Search: './src/components/Search.astro',
         SiteTitle: './src/components/SiteTitle.astro',
       },
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dxos/autocue' }],
+      social: [
+        { icon: 'blueSky', label: 'Bluesky', href: 'https://bsky.app/profile/autocue.dev' },
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/dxos/autocue' },
+      ],
       sidebar: [
         {
           label: 'Start',

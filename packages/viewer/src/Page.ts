@@ -31,7 +31,7 @@ const makePolicy = Effect.fnUntraced(function* (template: string, local: boolean
     // Signing in and liking go to the server of whoever does, which can be anywhere.
     `connect-src 'self' https:${local ? ' http:' : ''}`,
     "base-uri 'none'",
-    "form-action 'none'",
+    "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; ');
 });

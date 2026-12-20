@@ -70,8 +70,9 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
     );
   }
 
-  list(sort: Sort, from: number) {
-    return Effect.runPromise(this.#list(sort, from));
+  /** Those whose title or author has every word of the search. */
+  list(sort: Sort, search: string, from: number) {
+    return Effect.runPromise(this.#list(sort, search, from));
   }
 
   /** New demos every five minutes, and others every hour. */
@@ -110,12 +111,14 @@ export class Explore extends DurableObject<{ APPVIEW_URL: string }> {
     },
   );
 
-  readonly #list = Effect.fnUntraced({ self: this }, function* (sort: Sort, from: number) {
+  readonly #list = Effect.fnUntraced({ self: this }, function* (sort: Sort, search: string, from: number) {
     const order = { popular: 'likes DESC, posted DESC', latest: 'posted DESC' }[sort];
+    const words = search.split(/\s+/).filter(Boolean);
     const rows = this.#sql
       .exec(
         `SELECT did, name, handle, title, seconds, poster, video, posted, likes, replies FROM demos
-          WHERE shown = 1 ORDER BY ${order} LIMIT ? OFFSET ?`,
+          WHERE shown = 1 ${"AND instr(lower(title || ' ' || handle), lower(?)) > 0 ".repeat(words.length)}ORDER BY ${order} LIMIT ? OFFSET ?`,
+        ...words,
         PAGE + 1,
         from,
       )

@@ -1,0 +1,170 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Default from '@astrojs/starlight/components/Search.astro';
+
+/** Searches what the page is part of: demos on Explore and a demo's page, and the docs elsewhere. */
+const { social } = Astro.locals;
+const home = Astro.url.pathname === import.meta.env.BASE_URL;
+---
+
+{social ? (
+  <demo-search>
+    <button type="button" class="open" aria-label="Search demos">
+      <Icon name="magnifier" />
+    </button>
+    <form role="search" action="/explore/">
+      <Icon name="magnifier" />
+      <input
+        type="search"
+        name="q"
+        aria-label="Search demos"
+        placeholder="Search demos"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        enterkeyhint="search"
+        maxlength="100"
+      />
+      <kbd aria-hidden="true">
+        <span>Ctrl</span>
+        <span>K</span>
+      </kbd>
+      <button type="button" class="close">
+        Cancel
+      </button>
+    </form>
+  </demo-search>
+) : (
+  !home && <Default />
+)}
+
+<script>
+  class DemoSearch extends HTMLElement {
+    connectedCallback() {
+      const input = this.querySelector('input');
+      const form = this.querySelector('form');
+      const key = this.querySelector('kbd span');
+      if (key && /Mac|iPhone|iPad/.test(navigator.platform)) {
+        key.textContent = '\u2318';
+      }
+      const open = (shown: boolean) => this.toggleAttribute('data-open', shown);
+      const show = () => {
+        open(true);
+        input?.select();
+      };
+      this.querySelector('.open')?.addEventListener('click', show);
+      this.querySelector('.close')?.addEventListener('click', () => open(false));
+      form?.addEventListener('submit', () => open(false));
+      addEventListener('keydown', (event) => {
+        if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          show();
+        } else if (event.key === 'Escape' && event.target === input) {
+          open(false);
+          input?.blur();
+        }
+      });
+    }
+  }
+  customElements.define('demo-search', DemoSearch);
+</script>
+
+<style>
+  demo-search {
+    display: contents;
+  }
+  button {
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-1);
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  .open {
+    display: flex;
+    align-items: center;
+    height: 2.5rem;
+    font-size: var(--sl-text-xl);
+  }
+  kbd {
+    display: none;
+  }
+  form {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--sl-color-gray-2);
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-white);
+    /* Safari on a phone zooms in on anything smaller. */
+    font: inherit;
+    font-size: 1rem;
+    appearance: none;
+  }
+  /* The box around it shows the focus. */
+  input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  input::placeholder {
+    color: var(--sl-color-gray-2);
+    opacity: 1;
+  }
+
+  /* On a phone it covers the header while it is open. */
+  @media (max-width: 49.99rem) {
+    form {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      padding-inline: calc(var(--sl-nav-pad-x) + env(safe-area-inset-left))
+        calc(var(--sl-nav-pad-x) + env(safe-area-inset-right));
+      background: var(--sl-color-bg);
+    }
+    demo-search:not([data-open]) form {
+      display: none;
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .open,
+    .close {
+      display: none;
+    }
+    form {
+      height: 2.5rem;
+      padding-inline: 0.75rem 0.5rem;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: 0.5rem;
+      background: var(--sl-color-black);
+      font-size: var(--sl-text-sm);
+    }
+    form:hover {
+      border-color: var(--sl-color-gray-2);
+    }
+    form:focus-within {
+      border-color: var(--sl-color-text-accent);
+      outline: 1px solid var(--sl-color-text-accent);
+    }
+    input {
+      font-size: var(--sl-text-sm);
+    }
+    input:placeholder-shown:not(:focus) + kbd {
+      display: flex;
+      gap: 0.25em;
+      padding-inline: 0.375rem;
+      border-radius: 0.25rem;
+      background: var(--sl-color-gray-6);
+      font-family: var(--__sl-font);
+      font-size: var(--sl-text-2xs);
+    }
+  }
+</style>

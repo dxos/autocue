@@ -2,6 +2,7 @@
 import Default from '@astrojs/starlight/components/Footer.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const { hasSidebar } = Astro.locals.starlightRoute;
 const groups = [
   {
     title: 'Docs',
@@ -24,7 +25,8 @@ const groups = [
 ];
 ---
 
-<Default />
+{/* It leaves its space even where it has nothing to say. */}
+{hasSidebar && <Default />}
 <div class="site-footer not-content">
   <p>
     Autocue is made by the <a href="https://dxos.org">DXOS</a> team.

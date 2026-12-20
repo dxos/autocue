@@ -231,9 +231,10 @@ const listDemos = Effect.fn('listDemos')(function* (query: URLSearchParams) {
   const { BLOCKED } = yield* Env;
   const sort = SORTS.find((each) => each === query.get('sort')) ?? 'popular';
   const from = Math.min(10_000, Math.max(0, Math.trunc(Number(query.get('from')) || 0)));
+  const search = (query.get('q') ?? '').trim().slice(0, 100);
   const listed = yield* explore;
   const { demos, next } = yield* Effect.tryPromise({
-    try: async () => listed.list(sort, from),
+    try: async () => listed.list(sort, search, from),
     catch: unanswered,
   });
   return json({ demos: demos.filter(({ did }) => !BLOCKED.includes(did)), next }, LISTING_SECONDS);

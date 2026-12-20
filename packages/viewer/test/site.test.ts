@@ -185,6 +185,27 @@ describe('autocue.dev', () => {
     await page.context().close();
   });
 
+  test('a search from a demo finds demos by title and author', async () => {
+    const page = await world.browser.newPage();
+    await page.goto(`${world.site}/demo/alice.test/plan-the-weekend/`);
+    const search = page.getByRole('searchbox', { name: 'Search demos' });
+    await search.fill('WEEKEND alice');
+    await search.press('Enter');
+    await page.waitForURL(`${world.site}/explore/?q=WEEKEND+alice`);
+    const card = page.getByRole('link', { name: /Plan the weekend.*alice\.test/ });
+    await card.waitFor();
+    assert.strictEqual(await search.inputValue(), 'WEEKEND alice');
+
+    await search.fill('weekend zebra');
+    await page.getByText('No demos for "weekend zebra"').waitFor();
+    assert.strictEqual(await card.count(), 0);
+    await page.getByRole('button', { name: 'Show all' }).click();
+    await card.waitFor();
+    assert.strictEqual(await search.inputValue(), '');
+    assert.strictEqual(page.url(), `${world.site}/explore/`);
+    await page.close();
+  });
+
   test('a comment that the author or a moderator hides is not shown', async () => {
     const agent = await world.agentOf(visitor);
     const [post] = await record(POST);

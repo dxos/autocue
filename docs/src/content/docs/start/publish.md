@@ -34,7 +34,7 @@ https://autocue.dev/demo/alice.bsky.social/plan-the-weekend/
 https://bsky.app/profile/alice.bsky.social/post/3kxyz
 ```
 
-The last part of the demo's address comes from its title. The demo is on Explore within about a minute.
+The last part of the demo's address comes from its title. The demo is on Explore within about a minute, where people can search for it by its title or your handle.
 
 ## Likes and comments
 
