@@ -82,6 +82,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             'guides/how-it-works',
+            'guides/prompts',
             'guides/your-app',
             'guides/flows',
             'guides/trimming',

@@ -11,7 +11,9 @@ You publish from your own [Atmosphere account](https://atmosphereaccount.com). I
 
 ## 1. Ask your agent
 
-> Publish the demo.
+```text wrap title="Ask your agent"
+Publish the demo.
+```
 
 The agent shows you what will become public: the page, its files and the words of the post. Nothing is published until you agree.
 
@@ -68,7 +70,9 @@ This changes only what you publish. The page that `autocue pack` makes on your c
 
 To send a demo only to people you choose, leave it unlisted:
 
-> Publish the demo, but keep it unlisted.
+```text wrap title="Ask your agent"
+Publish the demo, but keep it unlisted.
+```
 
 It gets a page, with no post, no comments and no place on Explore. Anyone who has the address can open it. It is still public, because the files are in your account, where others can find them.
 
@@ -100,13 +104,21 @@ If the page has several demos, the post plays the first.
 
 You cannot change a demo after you publish it. To replace it, delete it and publish again.
 
-Ask the agent to delete the demo. Without an agent, pass the last part of its address, or the whole address:
+Ask the agent to delete the demo:
+
+```text wrap title="Ask your agent"
+Delete the demo [plan-the-weekend] from autocue.dev.
+```
+
+Without an agent, pass the last part of its address, or the whole address:
 
 ```bash
 autocue unpublish plan-the-weekend
 ```
 
-This also deletes the post, and its likes and comments leave the page with it. The page can stay up for a few minutes, and an older demo can stay on Explore for up to an hour.
+Either way, you see what will be deleted, and nothing is until you agree. `--yes` skips the question.
+
+This also deletes the post, and its likes and comments leave the page with it. You cannot get them back. The page can stay up for a few minutes, and an older demo can stay on Explore for up to an hour.
 
 Deleting only the post, in an app such as Bluesky, does not take the page down. Use `unpublish` for that. The files on your computer stay, and so do copies that others made.
 
