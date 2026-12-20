@@ -1,5 +1,5 @@
 import { Console, Effect, Option, Path } from 'effect';
-import { Argument, Command, Flag } from 'effect/cli';
+import { Argument, Command, Flag, Prompt } from 'effect/cli';
 
 import { loadConfig } from '../Config.ts';
 
@@ -33,6 +33,29 @@ export const settings = Effect.gen(function* () {
 export const print = Effect.fnUntraced(function* (value: unknown, text: string) {
   const { json } = yield* root;
   yield* Console.log(json ? JSON.stringify(value, null, 2) : text);
+});
+
+export const yes = Flag.Boolean('yes').pipe(
+  Flag.withAlias('y'),
+  Flag.withDescription('Do it without asking first'),
+  Flag.withDefault(false),
+);
+
+/**
+ * Shows what is about to happen, and asks whether it should. Without someone there to ask, it says how to go ahead, so
+ * that an agent can show the person first.
+ */
+export const confirm = Effect.fnUntraced(function* (options: {
+  value: unknown;
+  text: string;
+  question: string;
+  /** What to say when nobody can be asked. */
+  otherwise: string;
+}) {
+  const { json } = yield* root;
+  const asks = !json && process.stdin.isTTY && process.stdout.isTTY;
+  yield* print(options.value, `${options.text}\n${asks ? '' : `\n${options.otherwise}`}`);
+  return asks && (yield* Prompt.run(Prompt.Confirm({ message: options.question, initial: false })));
 });
 
 export const url = Flag.String('url').pipe(

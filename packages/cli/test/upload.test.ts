@@ -59,14 +59,24 @@ describe('upload', () => {
     writeFileSync(join(bundle, 'index.html'), 'page');
     writeFileSync(join(bundle, 'plan/demo.mp4'), 'video');
 
-    assert.strictEqual((await ok('upload', bundle)).trim(), `${endpoint}/demos/web/my-demo/index.html`);
+    assert.match(
+      await ok('upload', bundle),
+      /my-demo\/index\.html[^]*plan\/demo\.mp4[^]*Nothing is uploaded yet/,
+    );
+    assert.strictEqual(stored.size, 0);
+    assert.strictEqual(
+      (await ok('upload', bundle, '--yes')).trim(),
+      `${endpoint}/demos/web/my-demo/index.html`,
+    );
     assert.strictEqual([...stored.keys()].at(-1), '/demos/web/my-demo/index.html');
     assert.strictEqual(stored.get('/demos/web/my-demo/plan/demo.mp4')?.type, 'video/mp4');
 
     writeFileSync(join(bundle, 'index.html'), 'newer');
     assert.match((await run('upload', bundle)).stderr, /already exists/);
     assert.strictEqual(stored.get('/demos/web/my-demo/index.html')?.body, 'page');
-    await ok('upload', bundle, '--replace');
+    assert.match(await ok('upload', bundle, '--replace'), /replaces the demo/);
+    assert.strictEqual(stored.get('/demos/web/my-demo/index.html')?.body, 'page');
+    await ok('upload', bundle, '--replace', '--yes');
     assert.strictEqual(stored.get('/demos/web/my-demo/index.html')?.body, 'newer');
   });
 });

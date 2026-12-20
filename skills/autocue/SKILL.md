@@ -73,6 +73,10 @@ export default {
 - Prefer roles, labels and test ids to class names: `role=button[name="Save"]`.
 - Use made-up data. Never put a password or a token in a flow, as `pack` publishes the script.
 
+For a demo of several people, such as a chat, name them in the flow: `peers: ['Alice', 'Bob']`. Each gets a browser, shown side by side, and a step acts for one with `peer('Alice').click(...)`, where `run` gets `{ peer }`. Wait for the result in the other one's browser.
+
+To compare two versions of the app, record each with its own `--out`, then run `npx autocue compose before.mp4 after.mp4 --to both.webm --labels Before,After`.
+
 ## 4. Record and watch
 
 ```bash
@@ -102,11 +106,12 @@ npx autocue pack
 ```bash
 npx autocue publish         # shows what it would publish, and stops there
 npx autocue publish --yes   # publishes it at autocue.dev, from their Atmosphere account
-npx autocue upload          # or the bucket in the config
+npx autocue upload          # or shows what it would send to the bucket in the config
+npx autocue upload --yes    # sends it
 ```
 
 `publish` also makes a Bluesky post with the video, and lists the demo on autocue.dev/explore, where people can like it and comment. Run it without `--yes` first. Show the person what it prints, with the exact words of the post. It says whether the script and how the demo was recorded become public too. They stay out if the project's repository is private, or the script is not in a pushed commit. Run it with `--yes` only after they agree to that. If they want other words, pass them with `--text`; the link is added for you. If they want no post, use `--unlisted`: the page gets an address, with no post, no comments and no place on Explore.
 
 If it says to sign in, ask for their handle and run `npx autocue login <handle>`. It opens their browser and waits up to 10 minutes for them to sign in there. Never ask for their password.
 
-A published demo cannot be changed. To replace one, delete it with `npx autocue unpublish <name>` and publish again. That also deletes its post, with the likes and comments, so tell them, and run it only when they ask for that demo to be deleted or replaced.
+A published demo cannot be changed. To replace one, delete it and publish again. Do that only when the person asks for that demo to be deleted or replaced. `npx autocue unpublish <name>` shows what it would delete, and stops there. Show them that. The post goes too, with the likes and comments, and nothing brings them back. Run it with `--yes` only after they agree.

@@ -583,8 +583,13 @@ feat F-9: Keeping and sharing a demo without an account
     when: a demo already opens at the address that `upload` would use
     then: it stops, unless `--replace` was passed
 
-  req F-9.4: `upload` sends the whole bundle as it was packed, with its script, commit and zip. It does not ask first,
-    or check whether the code is public.
+  req F-9.4: `upload` sends the whole bundle as it was packed, with its script, commit and zip. It does not check
+    whether the code is public.
+
+  req F-9.5:
+    when: `upload` runs without `--yes`
+    then: it prints the address, the files and whether they replace a demo, and asks before it sends any; without a
+          terminal, or with `--json`, it sends none
 ```
 
 ```mdl
@@ -675,7 +680,12 @@ feat F-13: Deleting
 
   req F-13.2: It deletes only a site that is a demo, and only a post in the same account.
 
-  req F-13.3: `unpublish` does not ask first, and nothing brings the demo, its likes or its comments back.
+  req F-13.3: Nothing brings a deleted demo, its likes or its comments back.
+
+  req F-13.4:
+    when: `unpublish` runs without `--yes`
+    then: it prints the account, the address and whether a post goes too, and asks before it deletes them; without a
+          terminal, or with `--json`, it deletes nothing
 ```
 
 ```mdl
@@ -1018,4 +1028,20 @@ decision D-30: |
   for: user:wittjosiah
   affects: [F-3.4]
   why: A recording that failed should not cost the video that worked, and keeping them all would fill a disk.
+```
+
+```mdl
+decision D-31: `unpublish` and `upload` ask before they do anything.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-9.5, F-13.4]
+```
+
+```mdl
+decision D-32: They ask as `publish` does, with `--yes` to skip it. Fills in [D-31].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-9.5, F-13.4]
+  why: An agent that knows one of the three knows them all, and has the exact words to show the person.
 ```

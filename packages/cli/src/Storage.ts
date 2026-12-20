@@ -98,7 +98,8 @@ const readCredentials = Effect.gen(function* () {
   ),
 );
 
-export const uploadBundle = Effect.fn('uploadBundle')(
+/** Finds where a bundle goes and what is there now, for `upload` to send it. */
+export const prepareUpload = Effect.fn('prepareUpload')(
   function* (options: {
     bundle: string;
     target: NonNullable<AutocueConfig['upload']>;
@@ -122,7 +123,8 @@ export const uploadBundle = Effect.fn('uploadBundle')(
       Effect.map(({ status }) => status >= 200 && status < 300),
       Effect.mapError(failedTo(`reach ${page}`)),
     );
-    if (!options.replace && (yield* published)) {
+    const replaces = yield* published;
+    if (replaces && !options.replace) {
       return yield* fail(
         `${page} already exists. Pass --replace to overwrite it, or --name for another address.`,
       );
@@ -155,21 +157,30 @@ export const uploadBundle = Effect.fn('uploadBundle')(
     });
     const entries = yield* fs.readDirectory(bundle, { recursive: true });
     const files = yield* Effect.filter(entries, (name) =>
-      Effect.map(fs.stat(path.join(bundle, name)), ({ type }) => type === 'File'),
+      path.basename(name).startsWith('.')
+        ? Effect.succeed(false)
+        : Effect.map(fs.stat(path.join(bundle, name)), ({ type }) => type === 'File'),
     );
-    // The page goes last, so it never points at files that are not there yet.
-    yield* Effect.forEach(
-      files.filter((name) => name !== 'index.html' && !path.basename(name).startsWith('.')),
-      put,
-      { concurrency: 4 },
-    );
-    yield* put('index.html');
-    if (!(yield* published)) {
-      return yield* fail(
-        `uploaded, but ${page} does not answer. Check \`upload.publicUrl\`, and that the bucket is public.`,
+    const upload = Effect.gen(function* () {
+      // The page goes last, so it never points at files that are not there yet.
+      yield* Effect.forEach(
+        files.filter((name) => name !== 'index.html'),
+        put,
+        { concurrency: 4 },
       );
-    }
-    return { url: page, files: files.length };
+      yield* put('index.html');
+      if (!(yield* published)) {
+        return yield* fail(
+          `uploaded, but ${page} does not answer. Check \`upload.publicUrl\`, and that the bucket is public.`,
+        );
+      }
+      return { url: page, files: files.length };
+    }).pipe(
+      Effect.mapError((error) =>
+        error instanceof AutocueError ? error : failedTo('upload the bundle')(error),
+      ),
+    );
+    return { preview: { url: page, bucket: target.bucket, files: files.toSorted(), replaces }, upload };
   },
   Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('upload the bundle')(error))),
 );

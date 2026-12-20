@@ -77,6 +77,8 @@ Set the credentials in the environment, as `AUTOCUE_S3_ACCESS_KEY_ID` and `AUTOC
 autocue upload --name plan-your-day
 ```
 
+`upload` shows the address and the files, and asks before it sends anything. In a script or in CI, nobody can answer, so pass `--yes`. Without it, nothing is uploaded.
+
 If it can open a demo at that address already, `upload` stops. Pass `--replace` to overwrite it.
 
 Autocue does not change who can open the bucket. If the public cannot, `upload` cannot tell that a demo is already there, and it overwrites it. Use a new name each time.

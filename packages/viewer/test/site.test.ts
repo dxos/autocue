@@ -489,7 +489,9 @@ describe('autocue.dev', () => {
     );
     const address = `${world.site}/demo/${did}/plan-the-weekend/`;
     assert.strictEqual((await fetch(address)).status, 200);
-    assert.strictEqual((await world.run(['unpublish', address])).code, 0);
+    assert.match((await world.run(['unpublish', address])).stdout, /Bluesky post[^]*Nothing is deleted yet/);
+    assert.strictEqual((await record(POST)).length, 1);
+    assert.strictEqual((await world.run(['unpublish', address, '--yes'])).code, 0);
     assert.deepStrictEqual((await record(COLLECTION)).map(({ name }) => name).toSorted(), [
       'blog',
       'evil',

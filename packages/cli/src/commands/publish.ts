@@ -1,10 +1,10 @@
 import { Effect, Option } from 'effect';
-import { Argument, Command, Flag, Prompt } from 'effect/cli';
+import { Argument, Command, Flag } from 'effect/cli';
 
 import { login as signIn, logout as signOut } from '../Atproto.ts';
 import { fail } from '../AutocueError.ts';
-import { preparePublish, unpublish as deleteDemo } from '../Publish.ts';
-import { bundle, bundlePath, print, root } from './shared.ts';
+import { preparePublish, prepareUnpublish } from '../Publish.ts';
+import { bundle, bundlePath, confirm, print, yes } from './shared.ts';
 
 export const login = Command.make(
   'login',
@@ -93,11 +93,7 @@ export const publish = Command.make(
       Flag.withDescription("What the post says before the link. The demo's title and description by default"),
       Flag.optional,
     ),
-    yes: Flag.Boolean('yes').pipe(
-      Flag.withAlias('y'),
-      Flag.withDescription('Publish without asking first'),
-      Flag.withDefault(false),
-    ),
+    yes,
   },
   Effect.fnUntraced(function* ({ bundle, name, unlisted, text, yes }) {
     if (Option.isSome(text) && unlisted) {
@@ -109,18 +105,16 @@ export const publish = Command.make(
       text: Option.getOrUndefined(text),
       unlisted,
     });
-    if (!yes) {
-      const { json } = yield* root;
-      const asks = !json && process.stdin.isTTY && process.stdout.isTTY;
-      yield* print(
-        { published: false, ...preview },
-        asks
-          ? `${describe(preview)}\n`
-          : `${describe(preview)}\n\nNothing is published yet. To publish this, run the same command with --yes`,
-      );
-      if (!asks || !(yield* Prompt.run(Prompt.Confirm({ message: 'Publish it?', initial: false })))) {
-        return;
-      }
+    const agreed =
+      yes ||
+      (yield* confirm({
+        value: { published: false, ...preview },
+        text: describe(preview),
+        question: 'Publish it?',
+        otherwise: 'Nothing is published yet. To publish this, run the same command with --yes',
+      }));
+    if (!agreed) {
+      return;
     }
     const result = yield* publish;
     yield* print(result, result.post ? `${result.url}\n${result.post.url}` : result.url);
@@ -145,9 +139,29 @@ export const unpublish = Command.make(
     demo: Argument.String('demo').pipe(
       Argument.withDescription('Last part of its address, or the whole address'),
     ),
+    yes,
   },
-  Effect.fnUntraced(function* ({ demo }) {
-    const result = yield* deleteDemo(demo);
+  Effect.fnUntraced(function* ({ demo, yes }) {
+    const { account, result, unpublish } = yield* prepareUnpublish(demo);
+    const agreed =
+      yes ||
+      (yield* confirm({
+        value: { deleted: false, ...result },
+        text: [
+          `This deletes, from ${account}:`,
+          '',
+          `The page ${result.url}`,
+          ...(result.post ? ['Its Bluesky post, and with it the likes and comments on the page'] : []),
+          '',
+          'It cannot be undone. The files on this computer stay',
+        ].join('\n'),
+        question: 'Delete it?',
+        otherwise: 'Nothing is deleted yet. To delete this, run the same command with --yes',
+      }));
+    if (!agreed) {
+      return;
+    }
+    yield* unpublish;
     yield* print(
       result,
       `deleted ${result.url}${result.post ? ' and its post' : ''}\nit can stay visible for a few minutes`,
@@ -156,6 +170,6 @@ export const unpublish = Command.make(
 ).pipe(
   Command.withDescription('Delete a demo that you published, and the post about it'),
   Command.withExamples([
-    { command: 'autocue unpublish plan-the-weekend', description: 'Delete one by its name' },
+    { command: 'autocue unpublish plan-the-weekend', description: 'See what would be deleted, then say yes' },
   ]),
 );

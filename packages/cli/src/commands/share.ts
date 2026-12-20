@@ -9,9 +9,9 @@ import { fail, failedTo } from '../AutocueError.ts';
 import { compose as composeVideos } from '../Compose.ts';
 import { Manifest } from '../Manifest.ts';
 import { pack as packTakes } from '../Pack.ts';
-import { uploadBundle } from '../Storage.ts';
+import { prepareUpload } from '../Storage.ts';
 import { readJson } from '../Timeline.ts';
-import { bundle, bundlePath, print, seconds, settings } from './shared.ts';
+import { bundle, bundlePath, confirm, print, seconds, settings, yes } from './shared.ts';
 
 export const pack = Command.make(
   'pack',
@@ -109,18 +109,38 @@ export const upload = Command.make(
       Flag.withDescription('Overwrite what is already at that address'),
       Flag.withDefault(false),
     ),
+    yes,
   },
-  Effect.fnUntraced(function* ({ bundle, name, replace }) {
+  Effect.fnUntraced(function* ({ bundle, name, replace, yes }) {
     const { config } = yield* settings;
     if (!config.upload) {
       return yield* fail('set `upload` in autocue.config, with the bucket to upload to');
     }
-    const result = yield* uploadBundle({
+    const { preview, upload } = yield* prepareUpload({
       bundle: yield* bundlePath(bundle),
       target: config.upload,
       name: Option.getOrUndefined(name),
       replace,
     });
+    const agreed =
+      yes ||
+      (yield* confirm({
+        value: { uploaded: false, ...preview },
+        text: [
+          `This uploads to the bucket ${preview.bucket}:`,
+          '',
+          `The page ${preview.url}`,
+          'with these files:',
+          ...preview.files.map((file) => `  ${file}`),
+          ...(preview.replaces ? ['', 'It replaces the demo that is there now'] : []),
+        ].join('\n'),
+        question: 'Upload it?',
+        otherwise: 'Nothing is uploaded yet. To upload this, run the same command with --yes',
+      }));
+    if (!agreed) {
+      return;
+    }
+    const result = yield* upload;
     yield* print(result, result.url);
   }),
 ).pipe(Command.withDescription('Upload a bundle to an S3-compatible bucket, and print its address'));

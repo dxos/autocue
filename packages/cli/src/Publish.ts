@@ -332,8 +332,11 @@ const findPost = Effect.fnUntraced(function* ({ did, session }: SignedIn, name: 
   return found && rkey;
 });
 
-/** Deletes a demo, named as in its address, and the post about it. It leaves any other site in the account alone. */
-export const unpublish = Effect.fn('unpublish')(
+/**
+ * Finds a demo, named as in its address, and the post about it, for `unpublish` to delete. It leaves any other site in
+ * the account alone.
+ */
+export const prepareUnpublish = Effect.fn('prepareUnpublish')(
   function* (named: string) {
     const account = yield* signedIn([{ collection: COLLECTION, action: 'delete' }]);
     const { did, session } = account;
@@ -364,14 +367,21 @@ export const unpublish = Effect.fn('unpublish')(
     if (post) {
       yield* requirePermissions(account, [{ collection: POST_COLLECTION, action: 'delete' }]);
     }
-    yield* write(account, `delete ${name}`, [
-      { $type: DELETE, collection: COLLECTION, rkey: name },
-      ...(post ? [{ $type: DELETE, collection: POST_COLLECTION, rkey: post }] : []),
-    ]);
     return {
-      name,
-      url: `${viewer}/demo/${account.name}/${name}/`,
-      post: post && `at://${did}/${POST_COLLECTION}/${post}`,
+      account: account.name,
+      result: {
+        name,
+        url: `${viewer}/demo/${account.name}/${name}/`,
+        post: post && `at://${did}/${POST_COLLECTION}/${post}`,
+      },
+      unpublish: write(account, `delete ${name}`, [
+        { $type: DELETE, collection: COLLECTION, rkey: name },
+        ...(post ? [{ $type: DELETE, collection: POST_COLLECTION, rkey: post }] : []),
+      ]).pipe(
+        Effect.mapError((error) =>
+          error instanceof AutocueError ? error : failedTo('delete the demo')(error),
+        ),
+      ),
     };
   },
   Effect.mapError((error) => (error instanceof AutocueError ? error : failedTo('delete the demo')(error))),
