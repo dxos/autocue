@@ -7,8 +7,9 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 /**
- * Lets every page run the site's own scripts and nothing else, and keeps other sites from framing it. A sign-in is kept
- * in the browser's storage, which all pages share. The Worker gives a demo's page the same policy.
+ * Lets every page run the site's own scripts and Cloudflare's statistics, and nothing else. It also keeps other sites
+ * from framing one. A sign-in is kept in the browser's storage, which all pages share. The Worker gives a demo's page
+ * the same policy.
  */
 const policy = {
   name: 'policy',
@@ -25,8 +26,8 @@ const policy = {
       );
       const rules = [
         "default-src 'none'",
-        // WebAssembly is for the search.
-        `script-src 'self' 'wasm-unsafe-eval' ${[...new Set(scripts)].sort().join(' ')}`,
+        // WebAssembly is for the search. Cloudflare adds its script for visitor statistics to each page it serves.
+        `script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com/beacon.min.js/ ${[...new Set(scripts)].sort().join(' ')}`,
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https://cdn.bsky.app",
         "media-src 'self' data: blob:",
