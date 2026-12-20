@@ -12,7 +12,7 @@ export const Account = () => {
   const ask = useAskToSignIn();
   return viewer ? (
     <Menu.Root onSelect={() => void Effect.runFork(signOut)}>
-      <Menu.Trigger aria-label={`Signed in as ${nameOf(viewer)}`} className="rounded-full">
+      <Menu.Trigger aria-label={`Signed in as ${nameOf(viewer)}`} className="flex rounded-full">
         <Portrait account={viewer} />
       </Menu.Trigger>
       <Menu.Content>
