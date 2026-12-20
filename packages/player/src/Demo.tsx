@@ -161,7 +161,7 @@ export const About = ({ playing, classNames }: { playing: PlayingDemo; className
       </Tabs.List>
       {tabs.map(({ name, View }) => (
         <Tabs.Content key={name} value={name} classNames="min-h-0 flex-1 p-0">
-          <ScrollArea.Root orientation="vertical">
+          <ScrollArea.Root orientation="vertical" classNames="h-full">
             <ScrollArea.Viewport>
               <View demo={demo} chapter={playback.chapter} seek={seekAndPlay} />
             </ScrollArea.Viewport>

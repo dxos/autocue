@@ -136,6 +136,18 @@ describe('autocue.dev', () => {
       return video.play();
     });
     await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.5);
+    // The end of a long script can be scrolled to.
+    const panel = page.getByRole('tabpanel', { name: 'Script' });
+    await page.getByRole('tab', { name: 'Script' }).click();
+    await panel.hover();
+    await page.mouse.wheel(0, 5_000);
+    await page.waitForFunction(
+      (element) => {
+        const end = element?.querySelector('pre')?.getBoundingClientRect().bottom ?? Infinity;
+        return end <= (element?.getBoundingClientRect().bottom ?? 0);
+      },
+      await panel.elementHandle(),
+    );
     assert.deepStrictEqual(problems, []);
     assert.strictEqual(
       await page.locator('meta[property="og:image"]').getAttribute('content'),
