@@ -1,0 +1,1021 @@
+---
+id: dev.autocue.cli
+name: Autocue CLI
+version: 0.4.2
+---
+
+Autocue records demos of web apps. A person or a coding agent writes the demo as a script, and the `autocue` command
+plays it in a real browser, records the browser, cuts the pauses out, and adds chapters and captions. It can then make
+a page that plays the video, and publish that page.
+
+This spec covers the npm package `@dxos/autocue`, with its command and the library that a flow or a config imports. It
+also covers the player, which is the page inside every bundle. `dev.autocue.site` covers what happens to a demo once it
+is published.
+
+Four properties outrank everything else:
+
+- **It works with any web app.** The app needs no code changes, and nothing here knows about a framework or about DXOS
+  [F-1].
+- **A demo can be recorded again.** The script is a file, and the page says how to make the same demo from it [F-7].
+- **Nothing leaves the computer unless someone asks.** Recording, packing and watching need no account [F-9.1].
+- **Publishing holds no surprises.** `publish` says what it is about to publish and asks, and it sends code only if anyone
+  can already read it [F-11], [F-12].
+
+## Origin
+
+Autocue began in August 2026 as an agent skill in the DXOS monorepo, `github.com/dxos/dxos`, where it records demos of
+Composer. That version is still there. This one was written again from it on 18 December 2026, with Effect 4 and for any
+web app. The original has no spec of its own. Its rules are in its `SKILL.md` and `FORMAT.md`, and these came along:
+
+- **An agent drives a live browser, one gesture at a time.** The next gesture can depend on what the last one showed, and
+  one that fails leaves the browser open [F-2.3], [F-4.5].
+- **A demo is for a person to watch.** It is not a test, and checks nothing that it does not need to go on.
+- **Only a committed flow is packed.** Whatever a bundle names has to be something that others can check out [F-7.2].
+- **Loading is cut from the start**, as it moves and the trimmer would keep it [F-1.7].
+- **Pictures come from the browser's screencast, and are encoded once.** Playwright's own recorder blurs text at 2
+  pixels for each CSS pixel [F-3.1].
+- **Motion is how much of the picture changed, and not by how much on average.** An average lost a chess piece that moved
+  two squares [F-5.1].
+- **Several people get one browser each, on one clock.** Frames in a single page would share storage and keyboard focus,
+  and separate runs would drift apart [F-2.5].
+- **A session needs a token.** Any page that is open in a browser can send requests to this computer [F-4.2].
+
+It left behind what belongs to DXOS or Composer: Composer's operations and logs, the recording of its desktop app, title
+cards with its logo, hosting on `dx.pub`, and pages for Claude Artifacts. A bundle here has the format `autocue@2`. The
+original writes `autocue@1`, and neither player reads the other's.
+
+## Dependencies
+
+```mdl
+uses dev.autocue.site: The address that a published demo gets, and the client metadata that a sign-in names.
+```
+
+```mdl
+uses dev.autocue.docs: The page of the docs that is made from the help text.
+```
+
+## Extensions
+
+| Term       | URI                         |
+| ---------- | --------------------------- |
+| `uses`     | `dxos.spec.core/uses`       |
+| `type`     | `org.dxos.mdl.type@1.0`     |
+| `service`  | `org.dxos.mdl.service@1.0`  |
+| `op`       | `org.dxos.mdl.op@1.0`       |
+| `feat`     | `org.dxos.mdl.feat@1.0`     |
+| `scenario` | `org.dxos.mdl.scenario@1.0` |
+| `decision` | `org.dxos.mdl.decision@1.0` |
+
+## Terms
+
+- A **flow** is the script of a demo: a file that exports a `Flow`.
+- A **step** is one part of a flow, and one chapter of its video.
+- A **gesture** is one thing Autocue does in the browser, such as a click or a wait.
+- A **take** is one recording and everything made from it, in one directory. That is `.autocue` unless `--out` names
+  another.
+- A **session** is a browser that stays open and records between commands.
+- A **bundle** is the folder that `pack` makes: a page, and the files it plays.
+
+## Types
+
+```mdl
+type Config
+  desc: |
+    `autocue.config.ts`, `.mts`, `.mjs`, `.js` or `.json`. It holds what is true of an app rather than of one demo.
+    Autocue takes the nearest one, from the current directory up to the root of the git repository. Every field is
+    optional. Times are in milliseconds.
+  fields:
+    url?: string                  # where the app is served
+    serve?: { command, cwd?, timeout? }  # starts the app when `url` does not answer
+    ready?: string                # a selector that is visible once the app is usable
+    readyTimeout?: number         # 60000
+    settle?: number               # 500, after ready and before the recording opens
+    viewport?: { width, height }  # 1440 by 900, or 1024 by 900 for each of several people
+    scale?: number                # 2 device pixels for each CSS pixel, or 1 in a manual session
+    fps?: number                  # 25
+    theme?: light | dark          # light
+    css?: string                  # styles added to the recorded page alone
+    browser?: { channel?, executablePath?, args?, storageState? }
+    captions?: false | { position?, background?, colors? }
+    feed?: top-right | top-left | bottom-right | bottom-left  # a running list of gestures, off when unset
+    cadence?: number              # 600, the least time between two gestures
+    dwell?: number                # 350, or 1000 in a manual session, how long the cursor takes to reach and rest on a target
+    actionTimeout?: number        # 5000
+    app?: { name?, version?, environment? }
+    services?: Record<string, string>
+    inspect?: ({ page }) => Record<string, unknown>  # reads more facts when the recording stops
+    voice?: { provider?, name?, speed? }
+    upload?: { endpoint, bucket, publicUrl, prefix?, region? }  # never credentials
+```
+
+```mdl
+type Flow
+  desc: The script of a demo. A plain object, so a flow needs no import. `defineFlow` only adds types.
+  fields:
+    title?: string        # opens the video on a card, and names the demo
+    description?: string
+    url?: string          # where the demo starts, relative to `Config.url`
+    spec?: string         # a file from the repository root, optionally with `#` and a section
+    prompt?: string       # added to the prompt that asks an agent to record the demo again
+    peers?: string[]      # two or more people, each with a browser
+    boot?: string[]       # the people whose app opens before the first step, everyone by default
+    steps: Step[]         # at least one
+```
+
+```mdl
+type Step
+  desc: One step of a flow, and one chapter of the video.
+  fields:
+    name: string
+    caption?: string | false    # the name by default
+    subtitle?: string
+    narration?: string | false  # the name by default
+    setup?: boolean             # runs off camera
+    pace?: number               # how long to hold after the step
+    done?: (context) => boolean # whether the step's result already holds
+    run: (context) => unknown   # `context` is { demo, page, peer, signal }
+```
+
+```mdl
+type Take
+  desc: What a recording leaves in its directory. `trim` can run on it again at any time.
+  fields:
+    session.webm: the recording, untrimmed  # with `peers`, each person's is in a file with their name
+    timeline.json: when each chapter, caption and change of speed came, what was spoken, and how it was recorded
+    demo.mp4: the trimmed video  # demo.webm with --webm, demo-captioned.mp4 with --burn-captions
+    demo.json: the length, size, chapters and captions of the video
+    captions.vtt: the caption track
+    poster.jpg: a still
+    steps/: a screenshot of each step that is on camera, and of the moment one failed
+    bundle/: what `pack` made
+    app.log: what the page printed, and each request that failed  # can hold private data, and is never packed
+    serve.log: what the app printed, when Autocue started it
+    session.json: the address and token of the open session  # and session.log, what the session printed
+    previous/: the take before this one, if it became a video
+```
+
+```mdl
+type Manifest
+  desc: |
+    `autocue.json` in a bundle, and the data inside its page. The site reads it too, so it depends on nothing of
+    Node's.
+  fields:
+    format: autocue@2
+    title: string
+    archive?: string   # the zip of the bundle
+    author?: string    # the publisher's handle, for the bundle's own page to show
+    post?: string      # the at:// address of the publisher's post about it
+    demos: BundledDemo[]  # at least one
+  invariants:
+    - Each file of the bundle that it names is relative to the bundle.
+    - `script.path`, `spec.path` and `recording.directory` are relative to the repository.
+    - `author` is a claim that anyone can make, so a reader that knows the account ignores it.
+```
+
+```mdl
+type BundledDemo
+  desc: One demo of a bundle.
+  fields:
+    id: string                  # its folder, and its `#` in the page's address
+    title: string
+    description?: string
+    seconds: number
+    width: number
+    height: number
+    voice?: boolean
+    videos: { src, type }[]
+    poster: string
+    captions?: { file, position, background, colors, cues, burned? }
+    chapters: { at, title }[]   # in seconds
+    recording: Recording        # when, and with which browser, app, services and commit
+    script?: { path, file, source, url? }
+    spec?: { path, section?, url?, line, lines, steps }
+    prompt?: string
+```
+
+```mdl
+type PublishedDemo
+  desc: |
+    A `place.wisp.fs` record in the publisher's own atproto repository. wisp.place defined it as a folder of files, so a
+    published demo is also a website there. A site is a demo when it has an `autocue.json`.
+  fields:
+    rkey: string         # the last part of the demo's address
+    site: string
+    root: Directory      # files as blobs, with the MIME type of each
+    fileCount: number
+    createdAt: string
+```
+
+## Services
+
+```mdl
+service Ffmpeg
+  desc: The `ffmpeg` on the PATH, or the one that `FFMPEG_PATH` names. It must have `libx264` and `libvpx-vp9`.
+```
+
+```mdl
+service Speech
+  desc: |
+    Turns a line into an audio file. `system` is `say` on macOS and `espeak-ng` elsewhere, and works offline.
+    `heygen` is an online service that takes `HEYGEN_API_KEY` and is sent only the narration.
+  ops:
+    voices() → Voice[]
+    speak(text, stem, voice?, speed) → string
+```
+
+## Commands
+
+Each command takes `--out`, `--config` and `--json`. The help text of the CLI is the reference for their flags, and
+`dev.autocue.docs#commands` is made from that text.
+
+Every failure is an `AutocueError`, which has only a message, and exits with 1. The names under `errors` describe cases.
+They are not in the code.
+
+```mdl
+op init
+  desc: Writes a config and a first flow, and with `--skill` the instructions for a coding agent.
+  effects: [files]
+```
+
+```mdl
+op doctor
+  desc: Checks ffmpeg, the browser, the config and whether the app answers.
+  errors:
+    NotReady: something is missing, and the message says how to get it
+```
+
+```mdl
+op record
+  desc: Plays a flow from start to finish in a new browser, and trims the recording.
+  input:
+    flow: Flow
+  output: Take
+  errors:
+    StepFailed: a step did not finish; the recording up to there is kept
+    SessionOpen: a session is already using the directory
+  requires: [Ffmpeg]
+```
+
+```mdl
+op open
+  desc: Starts a session in the background. `--manual` opens a window for a person to record themselves.
+  errors:
+    SessionOpen: a session already uses the directory
+```
+
+```mdl
+op do
+  desc: Makes one gesture in the open session, and prints its result as JSON.
+  errors:
+    NoSession: no session is open in the directory  # `run`, `status`, `abort` and `stop` say the same
+```
+
+```mdl
+op run
+  desc: Plays a flow, or part of one, in the open session. A bare `run` carries on from the step that failed.
+```
+
+```mdl
+op steps
+  desc: Lists the steps of a flow.
+```
+
+```mdl
+op status
+  desc: Says what the open session is doing.
+```
+
+```mdl
+op abort
+  desc: Stops the step in flight and keeps the session open.
+```
+
+```mdl
+op stop
+  desc: Ends the session and writes the recording.
+  output: Take
+```
+
+```mdl
+op trim
+  desc: Makes the video from a recording again, with other settings. `--report` says how long it would be.
+  input:
+    take: Take
+  requires: [Ffmpeg, Speech]
+```
+
+```mdl
+op voices
+  desc: Lists the voices that can speak.
+  requires: [Speech]
+```
+
+```mdl
+op compose
+  desc: Puts videos side by side, for a before and after.
+  requires: [Ffmpeg]
+```
+
+```mdl
+op pack
+  desc: Makes a bundle from one or more takes.
+  input:
+    takes: Take[]
+  output: Manifest
+  errors:
+    NotTrimmed: a take has no video yet
+    NotCommitted: the flow is not in the recorded commit as it was recorded
+    NotABundle: the folder to write holds something else
+```
+
+```mdl
+op preview
+  desc: Serves a bundle on this computer.
+```
+
+```mdl
+op upload
+  desc: Puts a bundle in an S3-compatible bucket, and prints its address.
+  errors:
+    NoCredentials: the environment has no `AUTOCUE_S3_` or `AWS_` keys
+    Exists: a demo is already at that address, and `--replace` was not passed
+```
+
+```mdl
+op login
+  desc: Signs in with an Atmosphere account, in the browser.
+  errors:
+    Declined: the person said no, or did nothing for 10 minutes
+```
+
+```mdl
+op logout
+  desc: Forgets the account, and ends the sign-in on its server.
+```
+
+```mdl
+op publish
+  desc: Publishes a bundle from the account that is signed in, with a Bluesky post unless `--unlisted`.
+  input:
+    bundle: Manifest
+  output: PublishedDemo
+  errors:
+    Exists: the account already has a site with that name
+    SignedOut: nobody is signed in, or the sign-in does not allow this
+```
+
+```mdl
+op unpublish
+  desc: Deletes a published demo and the post about it.
+```
+
+## Features
+
+```mdl
+feat F-1: Any web app
+
+  req F-1.1: Autocue drives the app through the browser alone, so the app needs no code changes.
+
+  req F-1.2: Nothing in Autocue knows how the app was built, and nothing needs DXOS. Only the player is made with DXOS
+    React UI, which is compiled into its page.
+
+  req F-1.3: No config is needed. `autocue open <url>` and `autocue record --url` work without one.
+
+  req F-1.4:
+    when: a config or a flow has a field that its type does not
+    then: the command stops and names it
+
+  req F-1.5:
+    when: a flag and the config set the same thing
+    then: the flag wins
+
+  req F-1.6:
+    when: `Config.url` does not answer and `Config.serve` is set
+    then: Autocue starts the app, and stops it with the session; an app that was already running is left alone
+
+  req F-1.7:
+    when: `Config.ready` is unset
+    then: the app counts as ready when it has loaded and its page has stopped changing, or 5 seconds after it loads
+
+  req F-1.8: Each recording starts in an empty browser, unless `--profile` or `browser.storageState` gives it one that
+    is signed in. A manual session keeps its own profile from one time to the next.
+
+  req F-1.9: A setup step can sign in too. A flow must never hold a password, as a bundle has the flow's source.
+
+  req F-1.10: While it records, Autocue asks the app for reduced motion and stops the text cursor from blinking, as
+    the trimmer cannot tell decoration from a result. A manual session changes nothing.
+```
+
+```mdl
+feat F-2: Flows
+
+  req F-2.1: A step is a chapter. Its name is also its caption and its narration unless those are set.
+
+  req F-2.2: Setup steps run off camera, and come before every step that is on camera.
+
+  req F-2.3: The same gestures, with the same names and inputs, work from a flow and from the shell.
+
+  req F-2.4: A gesture that acts, and `waitFor`, aim at what a viewer can see, and never at a hidden copy of an
+    element or at Autocue's own title. `text` and `count` read everything in the page, hidden or not.
+
+  req F-2.5:
+    when: a flow has `peers`
+    then: it names two or more different people, each gets a browser with its own cookies and storage, all recorders
+          start at the same instant, and the video shows them side by side
+```
+
+```mdl
+feat F-3: Recording
+
+  req F-3.1: The recording has the pictures that the browser sends, up to `fps` in a second and at the page's own
+    resolution. Autocue encodes them once, at the end.
+
+  req F-3.2: The cursor, titles and feed are drawn in the page, in a layer that the app's styles cannot reach. The
+    layer lets clicks through, and survives a navigation.
+
+  req F-3.3:
+    when: a step fails
+    then: the command says which one and why, keeps the recording and a screenshot of that moment, and exits with 1
+
+  req F-3.4:
+    when: a new take starts in a directory that has one
+    then: a take with a video moves to `previous/`, and a recording that was never trimmed moves to `untrimmed/`, each
+          in place of what was there
+
+  req F-3.5: Each recording notes the browser, platform, window size, theme, commit and time, so that a viewer knows
+    what they are watching.
+
+  req F-3.6:
+    when: `Config.inspect` fails
+    then: the recording is kept without its facts, with a warning
+```
+
+```mdl
+feat F-4: Sessions
+
+  req F-4.1: `open` returns once the app is ready, and the browser goes on in the background.
+
+  req F-4.2: A session listens only on this computer, and refuses a request without the token in `session.json`. Only
+    the person who opened it can read that file.
+
+  req F-4.3:
+    when: there was no gesture and no run for 5 minutes
+    then: the recorder keeps only the latest picture, until the next one
+
+  req F-4.4:
+    when: there was no gesture and no run for 30 minutes
+    then: the session ends and keeps its recording; asking for `status` does not count, and a manual session stays
+          open
+
+  req F-4.5:
+    when: a step failed and `run` is called again
+    then: the flow file is read again and the run carries on from that step, which still has one chapter
+
+  req F-4.6:
+    when: `run --restart --from` names a step
+    then: what was recorded so far is dropped, the app reloads with the same cookies and storage, the earlier steps
+          run off camera, and a step whose `done` answers true is skipped
+
+  req F-4.7: A manual session records nothing, shows no captions, and waits behind a play button so that the person
+    can start their own recorder.
+
+  req F-4.8: Ctrl-C, or closing the window, ends a session and keeps its recording.
+```
+
+```mdl
+feat F-5: Trimming
+
+  req F-5.1: What moves is kept, at normal speed unless the flow sped it up. A typed letter counts as motion, and one
+    pixel of noise does not.
+
+  req F-5.2: A pause is cut to 1.5 seconds or to `--max-static`. A caption stays for 1.5 to 4 seconds, by its length,
+    so that a viewer can read it.
+
+  req F-5.3: A pause that a step asked for with `pace` is kept whole.
+
+  req F-5.4:
+    when: `--duration` gives a length or a range
+    then: only the pauses change to reach it, and a warning says when that is not enough
+
+  req F-5.5: `trim` never changes the recording, so it can run again with other settings.
+
+  req F-5.6: Chapters are in the video file as well as in `demo.json`.
+```
+
+```mdl
+feat F-6: Captions and voice
+
+  req F-6.1: Captions are a track: beside the video, inside the MP4, and on the Bluesky post if they are 20 KB or
+    less. They are on by default, and a viewer can turn them off.
+
+  req F-6.2:
+    when: `--burn-captions` is passed
+    then: a second copy of the video has the captions drawn in, for places that show no track
+
+  req F-6.3:
+    when: a spoken line is longer than its chapter
+    then: the last picture holds until the voice is done
+
+  req F-6.4: Where the voice speaks, the caption shows its words.
+```
+
+```mdl
+feat F-7: Bundles
+
+  req F-7.1: A bundle is a folder of static files that loads nothing from another site. Its page works from a disk, a
+    bucket or a web server, and offline.
+
+  req F-7.2:
+    when: the flow is not in the recorded commit as it was recorded
+    then: `pack` stops, as nobody else could record that demo again; `--allow-dirty` packs it with a warning
+
+  req F-7.3: The page has a prompt that asks an agent to record the demo again. It names the commit only if that
+    commit holds the flow.
+
+  req F-7.4:
+    when: the flow names a spec
+    then: the page shows it, from the recorded commit if it is there; a missing section is a warning
+
+  req F-7.7: A section is a Markdown heading or a Gherkin scenario, and the page marks the line whose words match the
+    chapter that is playing. Any other kind of file is shown whole.
+
+  req F-7.5: Text from a manifest cannot add markup or script to the page.
+
+  req F-7.6:
+    when: the folder to write holds something that is not a bundle
+    then: `pack` stops and changes nothing
+```
+
+```mdl
+feat F-8: The player
+
+  req F-8.1: The page plays the video beside its chapters, spec, recording facts, script and prompt, and leaves out
+    the ones that a demo does not have.
+
+  req F-8.2: The keyboard works every control, and `?` lists the keys.
+
+  req F-8.3: `#<demo>:<seconds>` in the address opens a demo at a moment.
+
+  req F-8.4:
+    when: a viewer goes full screen with a mouse
+    then: the video fills the screen with this page's own controls and chapters
+
+  req F-8.5:
+    when: a viewer goes full screen on a touch screen
+    then: the device's own player plays the video, and keeps playing it when the device turns
+
+  req F-8.6: The page has the Autocue icon and logo, and the logo links to autocue.dev.
+
+  req F-8.7: The site plays demos with the same parts as the page in a bundle, so a demo plays the same way in both.
+
+  req F-8.8: On a phone, the page's header has room to breathe and stays thin.
+```
+
+```mdl
+feat F-9: Keeping and sharing a demo without an account
+
+  req F-9.1: `record`, `pack` and `preview` need no account, and send nothing to autocue.dev.
+
+  req F-9.2: `upload` signs its requests with credentials from the environment, and sends the page last, so that an
+    address never opens on half a demo.
+
+  req F-9.3:
+    when: a demo already opens at the address that `upload` would use
+    then: it stops, unless `--replace` was passed
+
+  req F-9.4: `upload` sends the whole bundle as it was packed, with its script, commit and zip. It does not ask first,
+    or check whether the code is public.
+```
+
+```mdl
+feat F-10: Signing in
+
+  req F-10.1: `login` takes an Atmosphere account on any server. The password goes to that server's own page, and
+    Autocue never sees it.
+
+  req F-10.2: The sign-in asks to create and delete published sites and Bluesky posts, and to upload files. The
+    account's server does not know which of those are demos, so Autocue itself keeps to demos and their posts
+    [F-13.2].
+
+  req F-10.3: The sign-in is kept in a file that only its owner can read. `logout` deletes it, and asks the server to
+    end the sign-in. If the server does not answer, the sign-in lasts there until it expires.
+
+  req F-10.4:
+    when: a sign-in from an older version lacks a permission
+    then: the command stops before it changes anything, and says to sign in again
+```
+
+```mdl
+feat F-11: Publishing
+
+  req F-11.1:
+    when: `publish` runs without `--yes`
+    then: it prints the account, the address, the files of the demo and the words of the post, and asks before it
+          publishes
+
+  req F-11.2:
+    when: `publish` runs without a terminal, or with `--json`
+    then: it prints the same and publishes nothing, unless `--yes` was passed
+
+  req F-11.10:
+    when: `publish` runs with `--yes`
+    then: it publishes at once, and prints the address; an agent shows the person the preview first
+
+  req F-11.3: A demo is published with a Bluesky post by default. The post has the video itself, and a link to the
+    demo's page.
+
+  req F-11.4:
+    when: `--unlisted` is passed
+    then: there is no post, no comments and no place on Explore; it is not private, as anyone with the address can
+          open the page, and the record is in the account's public repository
+
+  req F-11.5: The demo and its post are written in one change, so a `publish` that fails leaves neither.
+
+  req F-11.6:
+    when: the account already has a site with that name
+    then: `publish` stops; a published demo is never changed, only deleted and published again
+
+  req F-11.7: A title and description are cut to fit a post. Text that someone wrote with `--text` is refused instead.
+
+  req F-11.8: The files are stored in the publisher's own account, and Autocue stores none.
+
+  req F-11.9: A published bundle still has a page of its own, which wisp.place can show. That page names its author
+    and has no comments.
+
+  req F-11.11: A published demo can have 250 files. The zip of the bundle is left out.
+
+  req F-11.12: The last part of the address is made from the title, with up to 48 letters, digits and dashes. `--name`
+    gives another. The post plays the first demo of a bundle.
+```
+
+```mdl
+feat F-12: Private code stays private
+
+  req F-12.1: What says where a project's code or servers are is published only if anyone can read the repository
+    without signing in, and the recorded commit is on `origin` and holds the same script and the spec. That is the
+    script, spec, prompt, commit, repository, branch, directory, address, environment, services and the facts from
+    `inspect`.
+
+  req F-12.2:
+    when: either is not so, or cannot be checked
+    then: the published page leaves all of them out, and `publish` says why
+
+  req F-12.3: Only what is published changes. The bundle on the computer keeps everything.
+
+  req F-12.4: Autocue asks the repository's host whether it is public. Whether a commit was pushed, it takes from the
+    checkout that `publish` runs in, so outside the project the code is always left out.
+
+  req F-12.5: The name and version of the app, its title, captions and chapters, and the browser are always published.
+```
+
+```mdl
+feat F-13: Deleting
+
+  req F-13.1: `unpublish` deletes the demo and its post together.
+
+  req F-13.2: It deletes only a site that is a demo, and only a post in the same account.
+
+  req F-13.3: `unpublish` does not ask first, and nothing brings the demo, its likes or its comments back.
+```
+
+```mdl
+feat F-14: Agents
+
+  req F-14.1: `init --skill` writes instructions that teach a coding agent to explore an app, write a flow, record it
+    and check the result.
+
+  req F-14.2: `init` never changes a file that is already there.
+
+  req F-14.3: With `--json`, a command that finishes prints at most one JSON document on standard output, and progress
+    goes to standard error. `preview` and `open --foreground` keep running, and print plain text.
+
+  req F-14.4: An error says what went wrong and what to do about it, and the command exits with a code other than 0.
+```
+
+```mdl
+feat F-15: How it is built and released
+
+  req F-15.1: The command line tool is Effect throughout, with `effect/cli` for its commands. A promise from a library
+    is wrapped where it is called. The player does not have to be.
+
+  req F-15.2: It runs on Node 22.18 or later, which reads a flow in TypeScript without a build. CI tests it on Ubuntu
+    with Node 24, and the team uses it on macOS. Nothing tests Windows.
+
+  req F-15.3: A version tag on `main` publishes to npm from GitHub Actions, after the whole test suite. There is no
+    npm token.
+
+  req F-15.4: The package is MIT licensed.
+```
+
+## Acceptance criteria
+
+```mdl
+scenario T-1: A flow becomes a page that plays it.
+  given: the example todo app and its flow
+  when: `record` and then `pack` run
+  then: the video has a chapter and a caption for each step that is on camera, and plays in the page
+```
+
+```mdl
+scenario T-2: A failed recording keeps the last video.
+  given: a take with a video
+  when: a flow that fails is recorded twice in the same directory
+  then: the video is in `previous/`
+```
+
+```mdl
+scenario T-3: A failed step is fixed and carried on from.
+  given: a session where step 2 failed
+  when: the flow file is fixed and `run` is called
+  then: the run starts at step 2, and the step has one chapter
+```
+
+```mdl
+scenario T-4: A page in the user's browser cannot drive a session.
+  given: an open session
+  when: a request comes without the token
+  then: the answer is 403 and nothing runs
+```
+
+```mdl
+scenario T-5: Nothing is published before a sign-in and a yes.
+  given: a bundle, and an account
+  when: `publish` runs signed out, and then signed in without `--yes`
+  then: the account has no demo and no post
+```
+
+```mdl
+scenario T-6: An unlisted demo of a private project has none of its code.
+  given: a bundle from a repository that the public cannot read
+  when: `publish --unlisted --yes` runs
+  then: the demo plays at its address, and neither its page nor its files have the script, prompt or commit
+```
+
+```mdl
+scenario T-7: A demo is deleted with its post, and nothing else is.
+  given: an account with a demo, its post and a website of its own
+  when: `unpublish` names the demo, and then the website
+  then: the demo and its post are gone, and the website is still there
+```
+
+## Changelog
+
+```mdl
+decision D-1: |
+    Autocue moves out of the DXOS repository into one of its own, as a command line tool built with Effect 4 and Effect
+    CLI.
+  date: 2026-12-18
+  by: user:wittjosiah
+  affects: [F-15.1]
+```
+
+```mdl
+decision D-2: Autocue works for any web app. Nothing in it is specific to DXOS.
+  date: 2026-12-18
+  by: user:wittjosiah
+  affects: [F-1]
+```
+
+```mdl
+decision D-3: The page that plays a finished demo uses DXOS React UI.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8, F-1.2]
+```
+
+```mdl
+decision D-4: Captions can be turned off. They are on by default, and they are not burned into the video.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-6.1]
+```
+
+```mdl
+decision D-5: A flag makes a second copy with the captions drawn in. Fills in [D-4].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-6.2]
+  why: Chats, pull requests and many social sites play a video without its track, so the captions would be lost there.
+```
+
+```mdl
+decision D-6: The package is published to npm from CI, with GitHub Actions.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-15.3]
+```
+
+```mdl
+decision D-7: Autocue has the MIT license.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-15.4]
+```
+
+```mdl
+decision D-8: |
+    Demos can be shared publicly through the Atmosphere. The command line tool signs in with atproto OAuth and publishes
+    a demo as a `place.wisp.fs` record.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [PublishedDemo, F-10, F-11]
+```
+
+```mdl
+decision D-9: The files of a demo stay in the publisher's own account, and Autocue stores none. Fills in [D-8].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-11.8, F-13]
+  why: The publisher can delete a demo without Autocue, and there is no storage to run or pay for.
+```
+
+```mdl
+decision D-10: A published demo can be deleted.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-13]
+```
+
+```mdl
+decision D-11: |
+    Anything in the command line tool and the server that can be written with Effect is. The player and the docs site do
+    not have to be.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-15.1]
+  why: It is more reliable, and easier to maintain over the long term.
+```
+
+```mdl
+decision D-12: |
+    `publish` has an optional flag that also makes a Bluesky post. The post has the video itself and a link to the web
+    page.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-11.3]
+```
+
+```mdl
+decision D-13: |
+    The bundle's page has the Autocue icon, and its logo, which links to autocue.dev.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.6]
+```
+
+```mdl
+decision D-14: |
+    Full screen works on mobile devices, WebKit in particular, and the video stays full screen when the phone turns on its
+    side.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.5]
+```
+
+```mdl
+decision D-15: |
+    For now, a demo cannot be published again over itself. To replace one, its publisher deletes it and posts it again.
+    Time-limited editing, as Bluesky has, can come later.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-11.6]
+  why: It would be weird if the post and the page that it links to were different things.
+```
+
+```mdl
+decision D-16: |
+    `publish` posts by default, and one sign-in covers the post as well. The post still has the video itself and a link
+    to the web page. An `unlisted` flag publishes only the files, with no Bluesky post and no comments.
+  date: 2026-12-19
+  by: user:wittjosiah
+  supersedes: D-12
+  affects: [F-10.2, F-11.3, F-11.4]
+```
+
+```mdl
+decision D-17: `publish` has a step to confirm, which says exactly what will be posted.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-11.1]
+```
+
+```mdl
+decision D-18: A flag skips that step, so that an agent can publish.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-11.2]
+```
+
+```mdl
+decision D-19: Without a terminal and without `--yes`, `publish` shows what it would do and stops. Fills in [D-17] and [D-18].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-11.2]
+  why: An agent then has the exact words to show the person before it passes `--yes`.
+```
+
+```mdl
+decision D-20: |
+    Not every demo is of an open source project. The prompt may have to be left out when the project has no public source
+    code.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-12]
+```
+
+```mdl
+decision D-21: |
+    Code is published only if anyone can already read it. The check asks the repository as a visitor who is signed in to
+    nothing, and looks for the recorded script in a pushed commit. Fills in [D-20].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-12.1, F-12.2]
+  why: The script, spec, commit and address say as much about a private project as the prompt does.
+  rejected:
+    - A flag to leave the code out: forgetting it once publishes private code.
+    - Leaving out the prompt alone: the script and the spec are still there.
+```
+
+```mdl
+decision D-22: The demo and its post are written in one change. Fills in [D-16].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-11.5, F-13.1]
+  why: Two writes could leave a post that links to nothing.
+```
+
+```mdl
+decision D-23: A session with no command for 30 minutes ends and keeps its recording.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-4.4]
+  why: A session that an agent forgot would hold a browser open forever.
+```
+
+```mdl
+decision D-24: |
+    On a phone, full screen uses the native video controls. It shows just the video and none of the web chrome, as the
+    static page of a bundle already did.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.5]
+```
+
+```mdl
+decision D-25: |
+    With a mouse, full screen keeps the page's own controls. Fills in [D-24].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-8.4, F-8.5]
+  why: The native controls have no chapters.
+```
+
+```mdl
+decision D-26: On a phone, the header of the bundle's page is neither cramped nor thick, and wastes no space.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.8]
+```
+
+```mdl
+decision D-27: The page that wisp.place shows says in its header who published the demo.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-11.9]
+```
+
+```mdl
+decision D-28: A session listens only on this computer, and every request needs a token.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-4.2]
+  why: A session runs any script it is given, and every page in the person's own browser can send requests to this computer.
+```
+
+```mdl
+decision D-29: `pack` refuses a flow that is not committed as it was recorded, unless `--allow-dirty` is passed.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-7.2]
+  why: The page says that anyone can record the demo again, which would not be true.
+```
+
+```mdl
+decision D-30: |
+    A directory keeps the last take that became a video, and the last recording that was never trimmed, in folders of
+    their own.
+  date: 2026-12-18
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-3.4]
+  why: A recording that failed should not cost the video that worked, and keeping them all would fill a disk.
+```

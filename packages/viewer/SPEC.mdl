@@ -1,0 +1,977 @@
+---
+id: dev.autocue.site
+name: Autocue site
+version: 0.4.2
+---
+
+autocue.dev is one site. It has the docs, a page for each demo that someone published, and Explore, where people find
+those demos, like them and comment on them.
+
+This spec covers everything on the site that is not docs: the Worker that answers requests, the index behind Explore,
+the pages that show demos, and signing in. It also covers how the site is deployed. `dev.autocue.docs` covers the docs,
+the homepage, and the header and footer that every page shares.
+
+Four properties outrank everything else:
+
+- **Anyone can publish anything, and none of it runs here.** Visitors sign in on this site, so it only ever shows its
+  own page, filled with data that it has checked [F-3].
+- **People own what they make.** A demo, its post, a like and a comment are records in the accounts of the people who
+  made them. The site keeps only what it can read again [F-5.9].
+- **Hidden on Bluesky means hidden here.** The site follows the decisions of authors and of Bluesky's moderators
+  [F-7].
+- **It costs little to run.** The site is static files, one Worker and one small database. It stores no
+  videos, apart from copies in Cloudflare's cache.
+
+## Dependencies
+
+```mdl
+uses dev.autocue.cli: The bundle manifest and the published record that the site reads, and the player that its pages show.
+```
+
+```mdl
+uses dev.autocue.docs: The header, footer and search that the site's pages share with the docs.
+```
+
+## Extensions
+
+| Term       | URI                         |
+| ---------- | --------------------------- |
+| `uses`     | `dxos.spec.core/uses`       |
+| `type`     | `org.dxos.mdl.type@1.0`     |
+| `binding`  | `org.dxos.mdl.binding@1.0`  |
+| `actor`    | `org.dxos.mdl.actor@1.0`    |
+| `route`    | `org.dxos.mdl.route@1.0`    |
+| `keyspace` | `org.dxos.mdl.keyspace@1.0` |
+| `table`    | `org.dxos.mdl.table@1.0`    |
+| `feat`     | `org.dxos.mdl.feat@1.0`     |
+| `scenario` | `org.dxos.mdl.scenario@1.0` |
+| `decision` | `org.dxos.mdl.decision@1.0` |
+
+## Terms
+
+- An **Atmosphere account** is an account on any atproto server. Bluesky accounts are the best known.
+- A **DID** is an account's permanent id. Its **handle** is the name that people see, and it can change.
+- The **publisher** is the account that a demo is in.
+- The **post** is the publisher's Bluesky post about a demo. Likes and comments belong to it.
+- **Bluesky's API** is `public.api.bsky.app`, which answers questions about posts and accounts without a key.
+
+## How a request is answered
+
+Cloudflare serves the static files that the docs build made. The Worker gets a request only for an address that has no
+file, or one under `/demo/`. That folder also has files of the site's own. A published demo's address has the name of an
+account in it, with a dot or a colon, which no folder of the site has.
+
+For a demo, the Worker finds the publisher from the handle, reads the demo's record from the publisher's own server, and
+reads the manifest from there as well. It checks the manifest against `dev.autocue.cli#Manifest`. Then it fills the
+site's own page for a demo with that data. The browser asks for the video, the poster and the captions separately, and
+the Worker passes them on from the publisher's server.
+
+Opening a page that has a post also tells the index about the demo. That is the only way into Explore, and
+`autocue publish` opens the page when it is done.
+
+## Types
+
+```mdl
+type Publisher
+  desc: An account, once its handle and its DID each name the other.
+  fields:
+    did: string
+    handle: string   # `handle.invalid` when they do not
+    pds: string      # the server that keeps its records and files
+```
+
+```mdl
+type Listed
+  desc: A card on Explore.
+  fields:
+    did: string
+    name: string
+    handle: string
+    title: string
+    seconds: number
+    poster: string
+    video: string
+    posted: number   # when Bluesky first saw the post, in milliseconds
+    likes: number
+    replies: number
+```
+
+```mdl
+type Listing
+  desc: One page of Explore, with up to 24 cards.
+  fields:
+    demos: Listed[]
+    next?: number    # where the next page starts, when there is one
+```
+
+```mdl
+type Thread
+  desc: The post about a demo, with its likes and the comments that may be shown.
+  fields:
+    uri: string
+    cid: string
+    likes: number
+    replies: number
+    author: Author   # { did, handle, name?, avatar? }
+    at: string
+    comments: Comment[]
+```
+
+```mdl
+type Comment
+  desc: A reply to the post.
+  fields:
+    uri: string
+    cid: string
+    likes: number
+    author: Author
+    text: string
+    media: boolean     # it has a picture or a video, which the site links to and does not show
+    at: string
+    answers: Comment[] # the answers below it, in one flat list; the site reads 6 levels in all
+```
+
+```mdl
+type Found
+  desc: What the Worker tells the index about a demo.
+  fields:
+    post: string     # the at:// address of the post
+    rest: Listed     # without `posted`, `likes` and `replies`, which the index asks Bluesky for
+```
+
+## The Worker
+
+Every route can also answer 429 after too many requests, and 502 when another server does not answer. An error is a page
+of HTML, under `/api/` as well.
+
+```mdl
+binding ASSETS: The built docs, homepage and site pages.
+  type: Fetcher
+```
+
+```mdl
+binding EXPLORE: The namespace of the index.
+  type: DurableObjectNamespace<Explore>
+  target: Explore
+```
+
+```mdl
+binding LIMITER: Counts the requests that reach the Worker, by IP address. It allows 1200 a minute.
+  type: RateLimit
+  note: A page of Explore asks for about 25 files, and a demo for about ten.
+```
+
+```mdl
+binding PLC_URL: The directory that says which server keeps an account.
+  type: string
+  envs:
+    production: https://plc.directory
+    test: a directory on this computer
+```
+
+```mdl
+binding APPVIEW_URL: Bluesky's API.
+  type: string
+  envs:
+    production: https://public.api.bsky.app
+    test: a stand-in on this computer
+```
+
+```mdl
+binding BLOCKED: The accounts whose demos the site does not show, by DID.
+  type: string[]
+  note: |
+    Nobody can sign in here with the handle of one of them, or is offered it. Their comments on other demos still show.
+    A change takes a deploy.
+```
+
+```mdl
+route showPage: Shows a demo in the site's own page.
+  method: GET
+  path: /demo/:actor/:name/
+  auth: none
+  errors:
+    404: there is no such account or demo, or it is hidden or blocked
+  note: `actor` is a handle or a DID. Without the last slash, the answer is a redirect that adds it.
+```
+
+```mdl
+route showFile: Gives one file of a demo, or the part of it that was asked for.
+  method: GET
+  path: /demo/:actor/:name/:file
+  auth: none
+  errors:
+    404: there is no such demo, or its manifest does not name that file
+```
+
+```mdl
+route listDemos: Lists demos for Explore.
+  method: GET
+  path: /api/explore
+  auth: none
+  input: { sort?: popular | latest, from?: number, q?: string }
+  output: Listing
+```
+
+```mdl
+route showComments: Gives the post about a demo with its comments, or nothing for an unlisted demo.
+  method: GET
+  path: /api/comments/:actor/:name
+  auth: none
+  output: { thread?: Thread }
+  errors:
+    404: there is no such demo, or it is hidden or blocked
+```
+
+```mdl
+route suggestAccounts: Suggests up to five accounts for a handle that someone is typing.
+  method: GET
+  path: /api/accounts
+  auth: none
+  input: { q: string }
+  output: Author[]
+```
+
+```mdl
+route resolveHandle: Finds the DID of a handle, for signing in.
+  method: GET
+  path: /xrpc/com.atproto.identity.resolveHandle
+  auth: none
+  input: { handle: string }
+  output: { did: string }
+  errors:
+    404: there is no such account, or it is blocked
+```
+
+```mdl
+route findDirectory: Gives `PLC_URL`, so that a sign-in on a developer's computer uses the directory there.
+  method: GET
+  path: /api/plc
+  auth: none
+```
+
+```mdl
+route describeClients: Two files that tell an account's server who is asking for a sign-in.
+  method: GET
+  path: /oauth-client-metadata.json, /site-client-metadata.json
+  auth: none
+  note: |
+    The first is for the CLI, and the second for this site. They are static files. Every version of the CLI that people
+    still use names the first address, so it cannot move, and it lists every permission that one of them asks for.
+```
+
+```mdl
+keyspace answers: Answers that the Worker already got, so that a page and its files ask for each only once.
+  store: the Cloudflare cache
+  keys:
+    publisher/<actor>: Publisher        # 5 minutes
+    site/<did>/<name>: PublishedDemo    # 30 seconds
+    thread/<did>/<post>: { thread?: Thread }  # 20 seconds
+    hidden/<did>/<post>: boolean        # 20 seconds
+    accounts/<typed>: Author[]          # 5 minutes
+    blob/<did>/<cid>: bytes             # kept, as a file with this name never changes
+  bound: |
+    It is a cache, and each Cloudflare data center has its own. Cloudflare drops what is old or little used, and the
+    Worker can ask for all of it again.
+```
+
+## The index
+
+```mdl
+actor Explore: The list of every demo that Explore may show, with the likes and comments that its post has.
+  binding: EXPLORE
+  key: there is one, named `explore`
+  storage: sqlite
+  tables: [demos]
+  alarm: |
+    Asks Bluesky's API about up to 500 new demos, the newest first, and up to 500 known ones that are due, the longest
+    waiting first. It runs 2 seconds after a demo is added, then every 5 seconds for a minute at most while the post is not there yet, and otherwise every 5 minutes. It
+    stops when there are no demos.
+  ops:
+    add(found: Found) → void
+    remove(did: string, name: string) → void
+    list(sort, search, from) → Listing
+```
+
+```mdl
+table demos: One demo that has a post.
+  store: the SQLite database of `Explore`
+  columns:
+    did: TEXT
+    name: TEXT
+    post: TEXT         # the at:// address of the post
+    handle: TEXT
+    title: TEXT
+    seconds: REAL
+    poster: TEXT
+    video: TEXT
+    found: INTEGER     # when it was added
+    checked: INTEGER   # when Bluesky was last asked about the post, 0 for never
+    shown: INTEGER     # 1 once its post passed the checks
+    posted: INTEGER    # when Bluesky first saw the post
+    likes: INTEGER
+    replies: INTEGER
+  key: did, name
+  indexes:
+    - popular(shown, likes DESC, posted DESC): Explore's default order
+    - latest(shown, posted DESC): the other order
+    - waiting(found) where checked = 0: the new demos, whose post was not found yet
+```
+
+## Features
+
+```mdl
+feat F-1: One site
+
+  req F-1.1: The docs, Explore and published demos are all on autocue.dev, with the same header and footer.
+
+  req F-1.2: A demo's address is `/demo/<handle>/<name>/`. The publisher's DID works in place of the handle.
+
+  req F-1.3: An address that moved has no redirect. It answers 404.
+
+  req F-1.4: Explore and demo pages work on a phone, in portrait and in landscape.
+
+  req F-1.5: Demo pages and their files are kept out of search engines, as their publishers speak for them and not
+    autocue.dev. Explore is not.
+```
+
+```mdl
+feat F-2: The demo page
+
+  req F-2.1: The page has the player, the title, the publisher, the description, and the comments. The player is the
+    one in a bundle, `dev.autocue.cli#F-8`.
+
+  req F-2.2: The page shows the publisher's name and handle. A handle that does not lead back to the account is not
+    shown, and an account with no name either is "Unknown handle".
+
+  req F-2.3:
+    when: a visitor opens the "Open in" menu
+    then: it offers Bluesky, Blacksky, Deer, Mu, Red Dwarf and Witchsky for the post, and wisp.place for the demo's
+          own files, each with its logo
+
+  req F-2.4: Choosing the publisher offers the same apps, for the publisher's profile.
+
+  req F-2.5: A visitor can copy the link and download the video.
+
+  req F-2.6:
+    when: a link to a demo is shared in another app
+    then: the preview has the demo's title, description and poster
+
+  req F-2.7: An unlisted demo has the same page without likes and comments. Its menu offers wisp.place alone.
+
+  req F-2.8: A demo that was published without its code has no Script, Spec or Prompt tab, `dev.autocue.cli#F-12`.
+```
+
+```mdl
+feat F-3: What a stranger publishes is data
+
+  req F-3.1: The site never runs the HTML in a published record, and never serves it as HTML. Its page comes from the
+    docs build.
+
+  req F-3.2: A manifest that does not fit its schema shows no page.
+
+  req F-3.3: The policy of a demo page names the site's own scripts by hash, so no other inline script runs.
+
+  req F-3.4: Text from a manifest is always shown as text. A link from one must start with `https://`, and a download
+    must be a file of that demo.
+
+  req F-3.5: The Worker gives out only the files that a manifest names. It picks the type from the name, and never one
+    that a browser would run.
+
+  req F-3.6: No other site can put a demo page in a frame.
+
+  req F-3.7: The publisher's server must use HTTPS. A record, a manifest or an answer from an API that is longer than
+    4 MB is not read.
+
+  req F-3.8: Only a post in the publisher's own account counts as the post about a demo.
+```
+
+```mdl
+feat F-4: Serving video
+
+  req F-4.1: The Worker can give part of a file, which Safari needs before it plays one.
+
+  req F-4.2: The Worker never holds a whole video in memory. The first request in a data center copies the file into
+    Cloudflare's cache, and is answered once it is there.
+
+  req F-4.3: Cloudflare keeps a copy near the visitors, so a popular demo does not load the publisher's server.
+```
+
+```mdl
+feat F-5: Explore
+
+  req F-5.1: Explore lists only demos that have a Bluesky post.
+
+  req F-5.2: There are two orders. Popular is the default, and puts the most liked of all time first. Latest puts the
+    newest first. The page does not explain them.
+
+  req F-5.3: Each demo is a card with its poster, length, title, handle, age, likes and comments.
+
+  req F-5.4:
+    when: a mouse is over a card
+    then: its video plays without sound, and the length counts down to the end; a visitor who asked their system for
+          less motion sees the poster
+
+  req F-5.5: A search finds the demos that have each word, or part of one, in their title or in the publisher's
+    handle.
+
+  req F-5.6: The order and the search are in the address, so both survive a reload and can be shared.
+
+  req F-5.7:
+    when: a demo is added
+    then: it shows only after its post was found, is the publisher's own, links to that demo's page on autocue.dev and
+          is not hidden
+
+  req F-5.8: Likes and comments are asked for again about every 5 minutes for a post under 48 hours old, and every
+    hour after that.
+
+  req F-5.9: The database holds nothing that cannot be read again. If it is lost, each demo comes back when someone
+    next opens its page, and nothing brings them all back at once.
+
+  req F-5.11: At most 1,000 new demos wait for their post to be found, and the oldest make room. One that waited 10
+    minutes is dropped. New demos and bad posts never hold up the counts of the demos that are listed.
+
+  req F-5.10: The page ends with a button to the guide for a first demo, `dev.autocue.docs#first-demo`.
+```
+
+```mdl
+feat F-6: Likes and comments
+
+  req F-6.1: A like here is a Bluesky like of the post, and a comment is a reply to it. Each is in the account of the
+    person who made it, and each shows in every Bluesky app.
+
+  req F-6.2: Anyone can read the likes and comments. Liking and commenting need a sign-in.
+
+  req F-6.3: The comments with the most likes come first. The answers to one are in the order they were written, under
+    it.
+
+  req F-6.4: A visitor can like a comment, answer it, and take a like back.
+
+  req F-6.5: A comment can have 300 characters, counted as Bluesky counts them.
+
+  req F-6.6:
+    when: the publisher limited who can reply
+    then: someone who may not reply sees that, in place of the box to write in
+
+  req F-6.7: A comment is plain text, so links and mentions in it are not links. This site cannot change or delete
+    one, and any Bluesky app can.
+```
+
+```mdl
+feat F-7: Hiding
+
+  req F-7.1:
+    when: a comment or its author has a hiding label, or the publisher hides the comment
+    then: the site does not show it, or the answers below it
+
+  req F-7.9: A comment is not shown if its author set their account to be seen only by people who are signed in to
+    Bluesky. Their own demo is, as they published it here.
+
+  req F-7.2:
+    when: a demo's post or its author has a hiding label, or Bluesky's moderators take the post down
+    then: the demo leaves Explore, and its page and files answer 404
+
+  req F-7.3: The hiding labels are Bluesky's moderation labels for what should not be shown to everyone, such as `spam`, `porn`,
+    `nudity`, `graphic-media` and `!takedown`. A label can come from a moderator, or from the author. One that was taken
+    back does not count. The list of them is in the code.
+
+  req F-7.4:
+    when: the publisher deletes the post and keeps the demo
+    then: the demo leaves Explore, and its page still opens without comments
+
+  req F-7.5:
+    when: the publisher deletes the demo
+    then: its page answers 404, and it leaves Explore
+
+  req F-7.6:
+    when: Bluesky answers with an error, or not within 3 seconds
+    then: the demo is shown
+
+  req F-7.7: Bluesky does not say that it took a post down. The site takes it that way when the publisher's server
+    still has the post, its date is more than an hour ago, and Bluesky does not have it. So a post that is taken down
+    in its first hour shows until that hour is over, and a demo whose post never reaches Bluesky is hidden after an
+    hour.
+
+  req F-7.8: What was hidden or deleted goes out of view within half a minute on its page, and a minute later for a
+    browser that already has the files. On Explore it takes about 5 minutes for a post under 48 hours old, and about
+    an hour for an older one. Comments on a page that is already open stay until it is loaded again.
+```
+
+```mdl
+feat F-8: Signing in
+
+  req F-8.1: A visitor signs in with any Atmosphere account, over OAuth. The password goes to their server's own page.
+
+  req F-8.2: The sign-in stays in the visitor's browser. Likes and comments go from there to the visitor's own server,
+    and never through the Worker.
+
+  req F-8.3: It asks to create and delete likes, to create posts, and to read the visitor's profile and what they
+    already liked. It allows nothing else.
+
+  req F-8.4: The field suggests accounts as the visitor types, with a picture, name and handle. There is no sign-in by
+    email.
+
+  req F-8.5: The Worker asks Bluesky for suggestions and looks up the handle, so neither request comes from the
+    visitor. The browser still loads the pictures of accounts from Bluesky, and asks plc.directory about the account
+    that signs in.
+
+  req F-8.6: "Sign up" makes an account on Bluesky's server, and signs the visitor in with it.
+
+  req F-8.7: "What's the Atmosphere?" links to atmosphereaccount.com.
+
+  req F-8.8: The dialog follows the style of the site. It is the same size for logging in and for signing up, and its
+    Bluesky butterfly is Bluesky's own file, unchanged.
+
+  req F-8.9:
+    when: the visitor comes back from their server
+    then: they land on the page they left, which can only be a page of this site
+
+  req F-8.10:
+    when: the visitor signs out
+    then: the browser forgets them, and asks their server to end the sign-in; if the server cannot be reached, the
+          sign-in lasts there until it expires
+
+  req F-8.13: A visitor stays signed in when their server cannot be reached. Only an answer that the sign-in is over
+    ends it.
+
+  req F-8.11: In the header, the sign-in button or the visitor's picture is where the docs have links,
+    `dev.autocue.docs#F-5.4`.
+
+  req F-8.12: The code that signs people in is loaded only when someone needs it.
+```
+
+```mdl
+feat F-9: How it is built and deployed
+
+  req F-9.1: The Worker and the index are Effect throughout, and so is whatever talks to a server in the browser. The
+    layout of the pages is plain React and Astro.
+
+  req F-9.2: Every push to `main` builds the docs and deploys them with the Worker, from GitHub Actions. It does not
+    wait for the tests, which run at the same time.
+
+  req F-9.3: The Worker answers only GET and HEAD, and keeps no likes, comments or sign-ins. The handle that a visitor
+    types is in Cloudflare's cache for 5 minutes, and in the Worker's logs for as long as Cloudflare keeps those.
+
+  req F-9.4: The tests run the real Worker, the real CLI and a real atproto server on one computer. Bluesky's API is
+    the only stand-in.
+```
+
+## Known gaps
+
+The code does not do these yet:
+
+- Explore, the docs and the other pages have no policy for scripts or frames, and they share a browser's storage with the
+  sign-in [F-3.3], [F-3.6].
+
+## Acceptance criteria
+
+```mdl
+scenario T-1: A published demo has a page that plays.
+  given: an account that is signed in to the CLI
+  when: `publish --yes` runs
+  then: `/demo/<handle>/<name>/` plays the demo, and the post has the video and links to that page
+```
+
+```mdl
+scenario T-2: A visitor finds a demo, likes it and comments.
+  given: a demo with a post
+  when: a visitor opens Explore, opens the demo, signs in, likes it and writes a comment
+  then: the like and the reply are in the visitor's account, and the page shows both
+```
+
+```mdl
+scenario T-3: A search finds demos by title and by author.
+  given: several demos on Explore
+  when: a visitor searches from a demo page
+  then: Explore opens with the demos that have every word of the search
+```
+
+```mdl
+scenario T-4: A hidden comment does not show.
+  given: a demo with three comments
+  when: its publisher hides one, and a moderator hides another
+  then: the page shows only the third
+```
+
+```mdl
+scenario T-5: A demo follows its post out of view.
+  given: two demos on Explore
+  when: a moderator hides the post of one, and the publisher deletes the post of the other
+  then: both leave Explore, the first page answers 404, and the second still opens
+```
+
+```mdl
+scenario T-6: What a stranger publishes cannot run or pose as something else.
+  given: a record with a script in its title, a `javascript:` link, files of HTML, and someone else's post
+  when: a visitor opens its page
+  then: no script runs, the title shows as text, the link is gone, the HTML is served as text or not at all, and the other
+        post's likes are not shown
+```
+
+```mdl
+scenario T-7: An unlisted demo of a private project has a page and none of its code.
+  given: a demo that was published with `--unlisted` from a private repository
+  when: a visitor opens its page
+  then: it plays, has no comments and no Script or Prompt tab, and is not on Explore
+```
+
+```mdl
+scenario T-8: Signing out ends the session.
+  given: a visitor who is signed in
+  when: they sign out
+  then: the header offers to sign in, and their server refuses the old session
+```
+
+No test covers T-8 on the site, as the one that exists signs out of the CLI. The test for T-5 does not look at Explore, and
+the one for T-6 does not look at likes.
+
+## Changelog
+
+```mdl
+decision D-1: |
+    Demos can be shared publicly on the web, on a subdomain of autocue.dev. They are published through the Atmosphere, as
+    wisp.place records.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2]
+```
+
+```mdl
+decision D-2: The server is written with Effect.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-9.1]
+  why: It is more reliable, and easier to maintain over the long term.
+```
+
+```mdl
+decision D-3: There is an Explore page that shows published demos.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5]
+```
+
+```mdl
+decision D-4: |
+    The index is one Durable Object with its own SQLite database, and a demo enters it when its page is first opened.
+    Fills in [D-3].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [Explore, demos, F-5.7, F-5.9]
+  why: |
+    It costs close to nothing, and there is no service to keep running. `publish` opens the page, so a new demo is listed
+    within seconds.
+  rejected:
+    - Reading every record on the network to find demos: it needs a server that always runs, to find a few posts a day.
+    - A D1 database with a scheduled job: the same work, with two more things to set up.
+```
+
+```mdl
+decision D-5: |
+    Explore lists only demos that were posted on Bluesky. It has two options, Popular and Latest, with no text that
+    explains them. Popular is the default, and starts as the most liked of all time. More options can come as there is
+    more content. It uses the cards design.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.1, F-5.2, F-5.3]
+```
+
+```mdl
+decision D-6: |
+    People should be able to like demos and comment on them. Whether that fits with Wisp records needs more thought.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-6]
+```
+
+```mdl
+decision D-7: |
+    Demos are served from autocue.dev, like Explore, as one integrated social site, and not from a subdomain. A demo page
+    has the comments and the sign-in. It loads the Wisp record, takes only the metadata and the media from it, and never
+    uses its HTML. The HTML is for showing the record by itself, so it needs no comments.
+  date: 2026-12-19
+  by: user:wittjosiah
+  supersedes: D-1
+  affects: [F-1.1, F-2, F-3.1, F-6, F-8]
+  why: It is a fully controlled experience, and does not render arbitrary HTML and JavaScript.
+```
+
+```mdl
+decision D-8: |
+    Every "view on" or "open in" link is a menu with a whole list of clients, such as Bluesky, Blacksky and Mu, and not a
+    link to Bluesky alone.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2.3, F-2.4]
+```
+
+```mdl
+decision D-9: The list is Bluesky, Blacksky, Deer, Mu, Red Dwarf and Witchsky. Fills in [D-8].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-2.3]
+  why: Each of them shows a post at an address of the same form as Bluesky's.
+```
+
+```mdl
+decision D-10: There are no redirects from old addresses.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-1.3]
+  why: Autocue is still a prototype, and only its own test demos have used the old addresses.
+```
+
+```mdl
+decision D-11: The menu also offers wisp.place, which opens the static files.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2.3]
+```
+
+```mdl
+decision D-12: Everything is built with Effect.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-9.1]
+```
+
+```mdl
+decision D-13: |
+    In the browser, that is signing in, liking, commenting and every request to the Worker. The layout stays plain React
+    and Astro. Fills in [D-12].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-9.1]
+  why: Those are the parts that can fail or be interrupted, and React already handles the rest.
+```
+
+```mdl
+decision D-14: Explore does not say "Demos people have made with Autocue" under its heading.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5]
+  why: It is clear without it.
+```
+
+```mdl
+decision D-15: The site shows a handle wherever it can, and not the DID.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.3, F-2.2]
+```
+
+```mdl
+decision D-16: While a video plays on hover, the time in its corner counts down the time that is left.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.4]
+```
+
+```mdl
+decision D-17: |
+    The sign-in dialog is modelled on Leaflet's, with suggestions for the handle. It is the same size for logging in and
+    signing up, and it has no sign-in by email.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.4, F-8.8]
+```
+
+```mdl
+decision D-18: The "Open in" menu shows the logo of each app.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2.3]
+```
+
+```mdl
+decision D-19: |
+    The dialog's styles match the rest of the site more than they match Leaflet. The handle field has the @ icon. The
+    butterfly is Bluesky's real one, as its brand guidelines ask. "What's the Atmosphere?" links to
+    atmosphereaccount.com.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.7, F-8.8]
+```
+
+```mdl
+decision D-20: The Worker asks for suggestions and looks up handles, in place of the browser. Fills in [D-17].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-8.5, suggestAccounts, resolveHandle]
+  why: Fewer servers then learn who is about to sign in, whichever server the account is on.
+```
+
+```mdl
+decision D-21: |
+    A comment that a Bluesky moderator hides, or that the author of the post hides, is hidden here as well. The labels
+    that hide one include `nudity`.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-7.1]
+```
+
+```mdl
+decision D-22: |
+    "Hidden" is a list of Bluesky's moderation labels, and it counts for the author's account as well as the comment. A
+    hidden comment takes the answers below it with it. Fills in [D-21].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-7.1, F-7.3]
+  why: The labels are how moderators mark things, so the site needs no moderation of its own.
+```
+
+```mdl
+decision D-23: The same rules for hiding apply to the post about a demo.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-7.2, F-7.3]
+```
+
+```mdl
+decision D-24: |
+    A hidden post takes the demo's page down with it. A post that its author deleted only takes the demo off Explore.
+    Fills in [D-23].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-7.2, F-7.4]
+  why: |
+    Moderators act on the content, which the page would still show. A publisher who deletes the post and keeps the demo
+    has in effect made it unlisted.
+```
+
+```mdl
+decision D-25: When Bluesky does not answer, a demo is shown. Fills in [D-23].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-7.6]
+  why: An outage there would otherwise take down every demo that has a post.
+```
+
+```mdl
+decision D-26: A demo's address is `/demo/*/*`.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-1.2]
+```
+
+```mdl
+decision D-27: The two parts are the publisher's handle and the demo's name. A DID works as well. Fills in [D-26].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-1.2]
+  why: A handle is what people know. A DID keeps working when the handle changes.
+```
+
+```mdl
+decision D-28: There should be a search for demos, by their titles.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.5]
+```
+
+```mdl
+decision D-29: The search looks at the publisher's handle as well. Fills in [D-28].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-5.5]
+  why: A visitor who remembers who made a demo, and not what it is called, finds it too.
+```
+
+```mdl
+decision D-30: |
+    Explore and demo pages work well in a mobile browser on iOS. That includes putting the video in full screen in
+    portrait, and then turning the phone to landscape.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-1.4]
+```
+
+```mdl
+decision D-31: Each push to `main` deploys the site from CI.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-9.2]
+```
+
+```mdl
+decision D-32: Visitors and other servers can only read from the Worker. Likes, comments and sign-ins never pass through it.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-8.2, F-9.3]
+  why: There is then nothing here to steal or to lose.
+```
+
+```mdl
+decision D-33: The team can take an account's demos down by its DID.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [BLOCKED]
+  why: Anyone can publish, and waiting for Bluesky's moderators may take too long.
+```
+
+```mdl
+decision D-34: Demo pages are kept out of search engines.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-1.5]
+  why: What strangers publish would otherwise be found as if autocue.dev had written it.
+```
+
+```mdl
+decision D-35: "Sign up" makes the account on Bluesky's server.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-8.6]
+  why: It is the best known, and it lets a site send someone straight to its form.
+```
+
+```mdl
+decision D-36: |
+    Comments by people who are shown only to Bluesky's signed-in users are left out for everyone. Fills in [D-21].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-7.9]
+  why: The Worker does not know who asks, and Bluesky's own app would not show them to a visitor.
+```
+
+```mdl
+decision D-37: |
+    A post counts for a demo only if it links to that demo on autocue.dev, under its publisher's handle or DID.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-5.7]
+  why: Otherwise a popular post about something else could put a demo at the top.
+```
+
+```mdl
+decision D-38: A demo with a file outside its own folder is not shown at all.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-3.4]
+  why: Nothing that `publish` writes has one, so it was made to mislead.
+```
+
+```mdl
+decision D-39: New demos and listed ones are checked apart, and few may wait.
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-5.11]
+  why: Anyone can add a demo whose post does not exist, and that should cost the others nothing.
+```

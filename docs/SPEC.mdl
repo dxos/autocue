@@ -1,0 +1,769 @@
+---
+id: dev.autocue.docs
+name: Autocue docs
+version: 0.4.2
+---
+
+The docs take someone from their first demo to every setting that Autocue has. They are for people who build web apps,
+and most of those people will ask a coding agent to make the demo. The docs say what to ask for first, and how to do it
+without an agent after that.
+
+This spec covers the docs, the homepage, and the header, footer and search of every page that the docs build makes. The
+docs are built with Astro and Starlight, and deployed with the rest of the site. `dev.autocue.site` covers Explore, the
+demo pages and the deployment.
+
+Three properties outrank everything else:
+
+- **The agent comes first.** The default way through the docs is to ask an agent [F-1].
+- **The docs are true.** Each page says what Autocue does now, and an example on it works when it is copied [F-3].
+- **They are plain.** Someone who reads a page once knows what to do [F-2].
+
+## Dependencies
+
+```mdl
+uses dev.autocue.cli: What the docs explain, and the help text that the Commands page is made from.
+```
+
+```mdl
+uses dev.autocue.site: The site that the docs are deployed with, and whose search and sign-in share their header.
+```
+
+## Extensions
+
+| Term       | URI                             |
+| ---------- | ------------------------------- |
+| `uses`     | `dxos.spec.core/uses`           |
+| `template` | `dev.autocue.docs.template@1.0` |
+| `page`     | `dev.autocue.docs.page@1.0`     |
+| `feat`     | `org.dxos.mdl.feat@1.0`         |
+| `scenario` | `org.dxos.mdl.scenario@1.0`     |
+| `decision` | `org.dxos.mdl.decision@1.0`     |
+
+The [appendix](#appendix-the-docs-blocks) defines `template` and `page`.
+
+## Features
+
+```mdl
+feat F-1: The agent comes first
+
+  req F-1.1: The Start section goes from installing to a published demo by asking an agent, and the reader writes no
+    flow.
+
+  req F-1.2: The pages that make and publish a first demo give the words to ask an agent with.
+
+  req F-1.3: How to make a demo without an agent is in the guides. Three of those are in a group of their own,
+    "Without an agent".
+
+  req F-1.4: Every command in a code block, and the one that installs Autocue on the homepage, has a copy button that
+    is an icon.
+```
+
+```mdl
+feat F-2: Voice
+
+  desc: The docs explain. They follow the voice of the DXOS docs, in plain words.
+
+  req F-2.1: The first paragraph of a page says what its subject is, or what the reader will have at the end.
+
+  req F-2.2: A sentence holds one idea, in the active voice and the present tense. It calls the reader "you". A worked
+    example may say "we".
+
+  req F-2.3: Headings use sentence case, and say what the reader will do or find.
+
+  req F-2.4: There are no em dashes, and no words that only praise.
+
+  req F-2.5: A term means one thing everywhere. The terms are those of `dev.autocue.cli`: flow, step, gesture, take,
+    session, bundle.
+
+  req F-2.6: An account is an "Atmosphere account", and not a Bluesky account, where any atproto account works. What a
+    person does without an agent, they do "manually".
+
+  req F-2.7: A page does not end by pointing to the next one, as Starlight does that below it. It may end with a link
+    to its reference page.
+
+  req F-2.8: DXOS appears only as the maker of Autocue, and in the names of its package and its repository.
+```
+
+```mdl
+feat F-3: Accuracy
+
+  req F-3.1: The Commands page is made from the help text of the CLI in each build, with a few lines around it. Nobody
+    edits it.
+
+  req F-3.2: The videos and pictures of demos are real. Autocue recorded them from the example todo app.
+
+  req F-3.3:
+    when: a change makes the CLI or the site behave differently
+    then: the same change updates the pages that cover it
+
+  req F-3.4:
+    when: something stays on the reader's computer, or leaves it
+    then: the page says which, as in `dev.autocue.cli#F-9.1`
+```
+
+```mdl
+feat F-4: Homepage
+
+  req F-4.1: The first screen has the heading "Demo videos of your web app, from a prompt", what Autocue does, "Make
+    your first demo", "Explore demos", and the command to install it.
+
+  req F-4.2: Below it, two tabs show one prompt and the flow that an agent wrote from it, beside the video of that
+    flow. The link under them opens the same demo as published on autocue.dev.
+
+  req F-4.3: The features follow, each with a picture, a clip, or words from a real demo. The first thing said about
+    them is that an app needs no code changes.
+
+  req F-4.4: The page ends with a button to "Make a demo with your agent".
+
+  req F-4.5: The homepage has no section about working without an agent.
+```
+
+```mdl
+feat F-5: Header
+
+  req F-5.1: The header has the logo, Explore, Docs, the search, links to Bluesky and GitHub, and the theme. On a
+    phone, the links and the theme are in the menu of the docs, and at the bottom of the other pages. There is no link
+    to Commands.
+
+  req F-5.2: Explore comes before Docs.
+
+  req F-5.3: The logo and the links to Explore and Docs stay in the same place from the homepage to Explore to the
+    docs, on every screen size, signed in or not. So do the search, where there is one, and the theme on a wide
+    screen.
+
+  req F-5.4: On Explore and demo pages, signing in or the visitor's picture takes the place of the links to Bluesky
+    and GitHub, `dev.autocue.site#F-8.11`.
+
+  req F-5.5: The logo is part of the page, so it does not flash when a visitor moves between pages.
+
+  req F-5.6: Everything in the header lines up in the middle. At 320 pixels wide it neither wraps nor scrolls.
+```
+
+```mdl
+feat F-6: Search
+
+  req F-6.1:
+    when: a visitor is in the docs
+    then: the search looks in the docs
+
+  req F-6.2:
+    when: a visitor is on Explore or a demo page
+    then: the search looks for demos, `dev.autocue.site#F-5.5`
+
+  req F-6.3: The homepage has no search, and its place stays empty.
+```
+
+```mdl
+feat F-7: Footer
+
+  req F-7.1: The footer says that the DXOS team made Autocue, and links to dxos.org once.
+
+  req F-7.2: It links to the main pages of the docs, and to Explore, Bluesky, GitHub and npm, once each.
+```
+
+```mdl
+feat F-8: Icons and titles
+
+  req F-8.1: Every page that the docs build makes has the Autocue icon, as an SVG and as a PNG for apps that read no
+    SVG.
+
+  req F-8.2: The name of the site is in a page's title once.
+```
+
+## Templates
+
+```mdl
+template start: Start
+  purpose: One step on the way from nothing to a published demo, for a reader who has an agent.
+  parts:
+    - One or two sentences on what the page is for.
+    - What to do, in order, with the words for the agent or the command to run, and what to expect from it.
+    - What to do later, or when something is different, under headings of its own.
+```
+
+```mdl
+template guide: Guide
+  purpose: How to do one thing, or how one part of Autocue works.
+  parts:
+    - What the thing is, or when a reader wants it.
+    - How to do it, with an example for each case.
+    - What can go wrong, where a reader would hit it.
+```
+
+```mdl
+template problems: Problems
+  purpose: What to do when something does not work.
+  parts:
+    - What to run first.
+    - One heading for each problem, in the words of someone who has it, with what causes it and what to do.
+```
+
+```mdl
+template reference: Reference
+  purpose: Every field, flag or file of one kind, for a reader who knows what they are looking for.
+  parts:
+    - A table for each group, with the name, what it does, and the default where there is one.
+    - A short example where a table is not enough.
+```
+
+## Pages
+
+The blocks are in the order of the sidebar.
+
+### Start
+
+```mdl
+page install: Install
+  What Autocue needs, and how to install it.
+  section: Start
+  route: /start/install/
+  template: start
+  status: done
+  covers:
+    - Node, ffmpeg and the browser, on each system
+    - adding the package to a project
+    - checking it with `doctor`
+```
+
+```mdl
+page first-demo: Make a demo with your agent
+  Give the agent the skill, then ask it for a demo. The footer calls it "Your first demo".
+  section: Start
+  route: /start/first-demo/
+  template: start
+  status: done
+  covers:
+    - installing the skill with `init --skill`, and updating it
+    - the prompt for a demo, and what the agent does with it
+    - asking for changes
+    - asking for a page
+    - recording the demo again later
+```
+
+```mdl
+page publish: Publish your demo
+  Put a demo on autocue.dev, where people can watch it, like it and comment.
+  section: Start
+  route: /start/publish/
+  template: start
+  status: done
+  covers:
+    - the prompt, the sign-in and the link
+    - the Bluesky post, the likes and the comments
+    - what is left out when the code is private
+    - `--unlisted`
+    - doing it without an agent, and the step to confirm
+    - deleting and replacing a demo
+    - where the files are kept
+```
+
+### Guides
+
+```mdl
+page how-it-works: How it works
+  What happens between the script of a demo and the video.
+  section: Guides
+  route: /guides/how-it-works/
+  template: guide
+  status: done
+  covers:
+    - the flow, the recording, the video and the page
+    - how Autocue records, trims and captions
+    - what a session is
+```
+
+```mdl
+page your-app: Set it up for your app
+  How to start the app, know when it is ready, and sign in.
+  section: Guides
+  route: /guides/your-app/
+  template: guide
+  status: done
+  covers:
+    - what a config file is for, and what `init` writes in it
+    - `serve`, `ready` and `css`
+    - signing in with a setup step, a profile or a saved state
+    - recording facts about the app
+```
+
+```mdl
+page flows: Write a flow
+  What is in the script, and how to make one that works every time.
+  section: Guides
+  route: /guides/flows/
+  template: guide
+  status: done
+  covers:
+    - what a step can use
+    - setup steps
+    - captions and narration for each step
+    - ending a step on its result
+    - fixing one step without starting again
+    - linking a flow to a spec
+```
+
+```mdl
+page trimming: Trim the pauses
+  How Autocue shortens a recording, and how to get the length you want.
+  section: Guides
+  route: /guides/trimming/
+  template: guide
+  status: done
+  covers:
+    - what is kept and what is cut
+    - aiming for a length
+    - speeding part of a demo up
+    - the files that `trim` can write
+```
+
+```mdl
+page captions: Captions
+  Where captions come from, how to change them, and how to draw them into the video.
+  section: Guides
+  route: /guides/captions/
+  template: guide
+  status: done
+  covers:
+    - turning them on and off
+    - a copy with the captions drawn in
+    - position, background and colors
+```
+
+```mdl
+page voice-over: Add a voice-over
+  Have each step spoken, by the computer or by HeyGen.
+  section: Guides
+  route: /guides/voice-over/
+  template: guide
+  status: done
+  covers:
+    - the voice of the computer
+    - a HeyGen voice, its key and what is sent
+    - keeping the choice in the config
+    - writing for the ear
+```
+
+```mdl
+page side-by-side: Record several people
+  Show a chat, shared editing or a hand-over, with a browser for each person.
+  section: Guides
+  route: /guides/side-by-side/
+  template: guide
+  status: done
+  covers:
+    - `peers` and `boot` in a flow
+    - doing it from the shell
+    - comparing two videos with `compose`
+```
+
+```mdl
+page sharing: The demo page
+  What is on the page, and the ways to keep it, send it or host it.
+  section: Guides
+  route: /guides/sharing/
+  template: guide
+  status: done
+  covers:
+    - the tabs of the page, and a link to a moment
+    - why the flow has to be committed
+    - several demos on one page
+    - keeping a demo on the computer, without an account
+    - publishing, hosting it elsewhere and uploading to a bucket
+```
+
+```mdl
+page ci: Record in CI
+  Record a demo on each change, with GitHub Actions as the example.
+  section: Guides
+  route: /guides/ci/
+  template: guide
+  status: done
+  covers:
+    - a workflow that records and keeps the page
+    - failing when a demo breaks
+    - fonts and slow machines
+```
+
+```mdl
+page without-an-agent: Make a demo without an agent
+  Write a flow and record it, in five steps.
+  section: Guides
+  route: /guides/without-an-agent/
+  group: Without an agent
+  template: guide
+  status: done
+  covers:
+    - starting the app
+    - the files that `init` writes
+    - changing the flow, recording it and making a page
+```
+
+```mdl
+page sessions: Drive a session from the shell
+  Keep a browser open, and make one gesture at a time.
+  section: Guides
+  route: /guides/sessions/
+  group: Without an agent
+  template: guide
+  status: done
+  covers:
+    - `open`, `do` and `stop`
+    - reading the page
+    - running a flow in a session
+    - several sessions, and when one ends by itself
+```
+
+```mdl
+page record-yourself: Record your own screen
+  Let Autocue drive the app while a person records and talks.
+  section: Guides
+  route: /guides/record-yourself/
+  group: Without an agent
+  template: guide
+  status: done
+  covers:
+    - `open --manual`
+    - the countdown, and running one step at a time
+```
+
+```mdl
+page troubleshooting: Troubleshooting
+  What to do when a recording does not work.
+  section: Guides
+  route: /guides/troubleshooting/
+  template: problems
+  status: done
+  covers:
+    - an app that is never ready, or is recorded too early
+    - a target that is not found, a session that is already open, and a demo that starts signed out
+    - a video that is too long, has no captions, or looks different from the app
+```
+
+### Reference
+
+```mdl
+page commands: Commands
+  Every command and its own flags, made from the help text [F-3.1].
+  section: Reference
+  route: /reference/commands/
+  template: reference
+  status: done
+  covers:
+    - every command, its arguments, flags and examples
+```
+
+```mdl
+page config: Configuration
+  Every setting of the config file, and the environment variables.
+  section: Reference
+  route: /reference/config/
+  template: reference
+  status: done
+  covers:
+    - every field of `dev.autocue.cli#Config`
+    - the environment variables for credentials, voices, ffmpeg and the site
+```
+
+```mdl
+page flow: Flow
+  Every field of a flow and its steps.
+  section: Reference
+  route: /reference/flow/
+  template: reference
+  status: done
+  covers:
+    - every field of `dev.autocue.cli#Flow` and `dev.autocue.cli#Step`
+    - what `run` and `done` are given
+    - the types to import
+```
+
+```mdl
+page gestures: Gestures
+  Every gesture, with its inputs.
+  section: Reference
+  route: /reference/gestures/
+  template: reference
+  status: done
+  covers:
+    - how to name a target
+    - every gesture, in a flow and from the shell
+```
+
+```mdl
+page files: Files
+  What Autocue writes, and what each file holds.
+  section: Reference
+  route: /reference/files/
+  template: reference
+  status: done
+  covers:
+    - the files of a take, `dev.autocue.cli#Take`
+    - the fields of `demo.json`
+    - the files of a bundle
+```
+
+## Known gaps
+
+The site does not do these yet:
+
+- What to ask an agent has no copy button, and no guide says what to ask [F-1.2].
+
+## Acceptance criteria
+
+```mdl
+scenario T-1: A reader with an agent gets a demo.
+  given: a web app, and an agent
+  when: they follow the Start section and copy its prompts
+  then: they have a demo on autocue.dev, and wrote no flow
+```
+
+```mdl
+scenario T-2: A new flag is in the docs.
+  given: a flag that was added to a command
+  when: the docs are built
+  then: the Commands page has the flag with its help text
+```
+
+```mdl
+scenario T-3: The header stays still.
+  given: a wide screen, and a phone
+  when: a visitor goes from the homepage to Explore to the docs
+  then: the logo and the links to Explore and Docs do not move on either, and the search and the theme do not move on the
+        wide screen
+```
+
+```mdl
+scenario T-4: A search looks where the visitor is.
+  given: a visitor
+  when: they search in the docs, and then on Explore
+  then: the first search gives pages of the docs, and the second gives demos
+```
+
+A person checks T-1 and T-3. No test covers T-2, or the search of the docs in T-4.
+
+## Changelog
+
+```mdl
+decision D-1: Autocue has a full docs site, built with Astro Starlight.
+  date: 2026-12-18
+  by: user:wittjosiah
+```
+
+```mdl
+decision D-2: The header has a link to the docs, and no separate link to Commands. The search is on the right.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.1]
+```
+
+```mdl
+decision D-3: The docs tell readers to install `@dxos/autocue` from the public npm registry.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [install]
+```
+
+```mdl
+decision D-4: |
+    The homepage puts the agent first. A prompt, its flow and its video are in tabs, and the prompt to get started is at
+    the end. There is no section about working without an agent.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-4]
+```
+
+```mdl
+decision D-5: The docs site is at autocue.dev.
+  date: 2026-12-19
+  by: user:wittjosiah
+```
+
+```mdl
+decision D-6: |
+    The docs put prompts first as well. The default guide for starting uses an agent, and what readers do manually is in
+    the guides.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-1]
+```
+
+```mdl
+decision D-7: |
+    The header and the footer link to GitHub. The footer also links to the docs and to the DXOS website. It says that the
+    DXOS team made Autocue, and links to GitHub once and to DXOS once.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.1, F-7]
+```
+
+```mdl
+decision D-8: The Autocue logo is the design "Prompt to play".
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.1]
+```
+
+```mdl
+decision D-9: |
+    Publishing is in the Start section. The docs say "manually" and not "by hand", and "Atmosphere account" and not
+    "Bluesky or other atproto account".
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [publish, F-2.6]
+```
+
+```mdl
+decision D-10: "No code changes required" is worth saying, if it is true.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-4.3]
+```
+
+```mdl
+decision D-11: The homepage says it, above the features. Fills in [D-10].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-4.3]
+  why: It is true, as Autocue only uses the browser, and it is the first thing that someone with an app wants to know.
+```
+
+```mdl
+decision D-12: Explore comes before Docs in the header.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.2]
+```
+
+```mdl
+decision D-13: A second button beside "Make your first demo" links to Explore.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-4.1]
+```
+
+```mdl
+decision D-14: "See the page you can share" opens a demo in Explore, and not a page that stands alone.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-4.2]
+```
+
+```mdl
+decision D-15: The docs follow the voice of the DXOS docs. "How it works" is a guide, and not reference.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2, how-it-works]
+```
+
+```mdl
+decision D-16: |
+    The docs make clear that a demo can be recorded and packed without publishing it, and then stays on the computer.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-3.4, sharing]
+```
+
+```mdl
+decision D-17: The copy button is an icon, and not text, as it is elsewhere.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-1.4]
+```
+
+```mdl
+decision D-18: |
+    The search could depend on where the visitor is. It would look in the docs on docs pages and for demos on Explore, and
+    the homepage might have none.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-6]
+```
+
+```mdl
+decision D-19: |
+    The search works that way. The homepage has none, and a demo page searches demos, as Explore does. Fills in [D-18].
+  date: 2026-12-19
+  by: agent:claude-code
+  for: user:wittjosiah
+  affects: [F-6]
+  why: Someone who is watching a demo is looking for demos, and someone on the homepage has not chosen yet.
+```
+
+```mdl
+decision D-20: Approve [D-19].
+  date: 2026-12-19
+  by: user:wittjosiah
+```
+
+```mdl
+decision D-21: |
+    The header moves as little as possible between the homepage, Explore and the docs. The search does not move. Between
+    Explore and the docs, the logo and the links to Explore and Docs do not move at all. On Explore, signing in and the
+    profile take the place of the GitHub link.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.3, F-5.4]
+```
+
+```mdl
+decision D-22: The header links to Autocue's Bluesky account, beside GitHub.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.1]
+  why: The GitHub icon looked awkward with so much space around it.
+```
+
+```mdl
+decision D-23: No page ends with "Next…".
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-2.7]
+  why: Starlight already links to the next and the previous page below each one.
+```
+
+```mdl
+decision D-24: The logo does not flash when a visitor moves between pages.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-5.5]
+```
+
+```mdl
+decision D-25: The footer links to Bluesky as well.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-7.2]
+```
+
+```mdl
+decision D-26: The title of a page has the name of the site once, and every page has the Autocue icon.
+  date: 2026-12-19
+  by: user:wittjosiah
+  affects: [F-8.1, F-8.2]
+```
+
+## Appendix: The docs blocks
+
+```mdl
+ext template
+  uri: dev.autocue.docs.template@1.0
+  desc: A kind of page, as the ordered parts that every page of that kind has.
+  fields:
+    purpose: Prose
+    parts: ProseList
+```
+
+```mdl
+ext page
+  uri: dev.autocue.docs.page@1.0
+  desc: One page of the docs. The inline prose is its summary, and the order of the blocks is the order of the sidebar.
+  inline-prose: true
+  fields:
+    section: Prose
+    route: URI
+    group?: Prose
+    template: ExtRef
+    status: planned | done
+    covers?: ProseList
+```

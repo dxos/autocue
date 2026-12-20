@@ -34,7 +34,7 @@ npm install --save-dev @dxos/autocue
 npx playwright install chromium
 ```
 
-It is tested on macOS and meant to work on Linux. Windows is untested.
+It is tested on macOS and Linux. Windows is untested.
 
 ## Make a first demo
 
@@ -110,6 +110,8 @@ The docs are at [autocue.dev](https://autocue.dev). Start with [Your first demo]
 | `skills/autocue`  | Instructions for coding agents, which `autocue init --skill` copies       |
 | `docs`            | The pages of autocue.dev, built with Starlight                            |
 
+The CLI, the site and the docs each have a `SPEC.mdl`, which says what that part does and who decided it. [AGENTS.md](https://github.com/dxos/autocue/blob/main/AGENTS.md) has the rules for changing them.
+
 ```bash
 pnpm run check
 pnpm test:e2e
@@ -123,7 +125,7 @@ To try a change to the CLI without building it again, run the source from the ex
 
 ### Release
 
-GitHub Actions publishes to npm. To release, merge a change of `version` in `packages/cli/package.json`, then push a tag for it from `main`:
+GitHub Actions publishes to npm. To release, merge a change of `version` in `packages/cli/package.json`, `packages/player/package.json` and each `SPEC.mdl`, then push a tag for it from `main`:
 
 ```bash
 git tag v0.2.0
