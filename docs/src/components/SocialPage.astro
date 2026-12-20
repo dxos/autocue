@@ -22,6 +22,11 @@ const layers =
     // Starlight's own heading would not know the demo's title, so it is left empty and hidden.
     hero: { title: '' },
     head: [
+      // As on the landing page.
+      {
+        tag: 'meta',
+        attrs: { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      },
       { tag: 'style', content: `@layer ${layers};` },
       { tag: 'link', attrs: { rel: 'stylesheet', href: app.style } },
       { tag: 'script', attrs: { type: 'module', src: app.script } },
@@ -50,6 +55,12 @@ const layers =
   }
   :root:has(.social:not(.explore)) body {
     background: var(--sl-color-bg);
+  }
+  /* On a phone held sideways the video needs the room. */
+  @media (max-height: 30rem) {
+    :root:has(.social) .page > .header {
+      position: absolute;
+    }
   }
   .social {
     padding-bottom: 2rem;

@@ -65,10 +65,11 @@ export const Screen = ({ playing, fill }: { playing: PlayingDemo; fill: boolean 
     <div ref={screen} className={mx('flex min-h-0 flex-col bg-base-surface', fill && 'flex-1')}>
       <div
         className={mx(
-          'grid min-h-0 place-items-center',
+          'grid min-h-0 w-full place-items-center',
           fill
             ? 'bg-black max-lg:[aspect-ratio:var(--shape)] lg:flex-1'
-            : '[aspect-ratio:var(--shape)] [:fullscreen>&]:flex-1 [:fullscreen>&]:bg-black [:fullscreen>&]:[aspect-ratio:auto]',
+            : // On a phone held sideways, no taller than leaves room for the controls.
+              '[aspect-ratio:var(--shape)] [@media(max-height:30rem)]:max-h-[calc(100lvh-5rem)] [@media(max-height:30rem)]:bg-black [:fullscreen>&]:max-h-none [:fullscreen>&]:flex-1 [:fullscreen>&]:bg-black [:fullscreen>&]:[aspect-ratio:auto]',
         )}
         style={shape}
       >
@@ -87,7 +88,8 @@ export const Screen = ({ playing, fill }: { playing: PlayingDemo; fill: boolean 
             playsInline
             preload="metadata"
             className="size-full"
-            onClick={playback.toggle}
+            // With the browser's own controls a tap shows those.
+            onClick={({ currentTarget }) => currentTarget.controls || playback.toggle()}
           >
             {demo.videos.map(({ src, type }) => (
               <source key={src} src={src} type={type} />

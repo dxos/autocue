@@ -5,7 +5,7 @@ declare module 'virtual:icons' {
 }
 declare module '@dxos-theme' {}
 
-/** Only Safari has this. On an iPhone it is the one way to fill the screen. */
+/** Not a standard, and missing from Firefox. On an iPhone it is the one way to fill the screen. */
 interface HTMLVideoElement {
   webkitEnterFullscreen?: () => void;
 }

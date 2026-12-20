@@ -29,8 +29,11 @@
     ),
     var(--sl-color-bg);
   background-repeat: no-repeat;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 [data-has-hero] .page > header {
+  padding-inline: calc(var(--sl-content-pad-x) + env(safe-area-inset-left))
+    calc(var(--sl-content-pad-x) + env(safe-area-inset-right));
   border-bottom-color: transparent;
   background: color-mix(in oklab, var(--sl-color-bg) 70%, transparent);
   backdrop-filter: blur(12px);
@@ -42,6 +45,7 @@
     display: flex;
   }
   div.header .title-wrapper {
+    flex: none;
     margin-inline-end: auto;
   }
   div.header > :has(site-search) {
